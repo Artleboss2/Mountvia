@@ -3141,8 +3141,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "adb6935a6f5c20170eeceb1a3835a49e12e19d792f6dd344ccc76a985ca5a6ca"
 
 [[package]]
-name = "tele2drive"
-version = "0.16.0"
+name = "mountvia"
+version = "1.0.0"
 dependencies = [
  "aes 0.8.4",
  "aes-gcm",
