@@ -98,10 +98,7 @@ fn escopo_previas(user_id: Option<i64>, chave: Option<&[u8; 32]>) -> String {
 
 /// True only when the release tag is a strictly newer valid version than the running one.
 fn deve_instalar_atualizacao(atual: &str, tag: &str) -> bool {
-    match (crate::updater::versao_estrita(atual), crate::updater::versao_estrita(tag)) {
-        (Some(a), Some(t)) => t > a,
-        _ => false,
-    }
+    crate::updater::versao_mais_nova(atual, tag)
 }
 
 /// F-11: decides which durable orphan entries may be deleted now. Entries from another account or
@@ -796,7 +793,7 @@ impl Engine {
             "qr": self.qr.lock().unwrap_or_else(|e| e.into_inner()).clone(),
             "channel": channel,
             "mounted": mounted,
-            "letter": self.cfg(|c| c.str("letter")).unwrap_or_else(|| "T".into()),
+            "letter": self.cfg(|c| c.str("letter")).unwrap_or_else(|| "M".into()),
             "driveName": mount::clean_drive_name(&self.cfg(|c| c.str("driveName")).unwrap_or_default()),
             "humanizar": humanizar_info(self.cfg(|c| c.bool_or("humanizar", true)), &self.cfg(|c| c.str("humanizarRitmo").unwrap_or_else(|| "balanced".into()))),
             "cacheSizeGB": self.cfg(|c| c.i64("cacheSizeGB")).unwrap_or(10),
@@ -945,7 +942,7 @@ impl Engine {
         self.log(&format!("Signed in as {}", if me.name.is_empty() { &me.phone } else { &me.name }));
         let saved = self.cfg(|c| {
             let ch = c.map.get("channel")?;
-            Some((ch.get("id")?.as_str()?.to_string(), ch.get("hash")?.as_str()?.to_string(), ch.get("title").and_then(|t| t.as_str()).unwrap_or("Tele2Drive").to_string()))
+            Some((ch.get("id")?.as_str()?.to_string(), ch.get("hash")?.as_str()?.to_string(), ch.get("title").and_then(|t| t.as_str()).unwrap_or("Mountvia").to_string()))
         });
         let ch = telegram::ensure_channel(&tg, saved).await.map_err(|e| telegram::traduz(&e))?;
         if ch.created { self.log(&format!("Private channel created: {}", ch.title)); } else { self.log(&format!("Using channel: {}", ch.title)); }
@@ -1233,7 +1230,7 @@ impl Engine {
                             if conhecido_cfg.is_some() {
                                 bloqueio = Some("The saved index backup was not found in the channel.".into());
                             } else {
-                                let vazio_json = json!({ "app": "xerife-teledisco", "version": 1, "rev": 0, "nodes": [], "meta": {} });
+                                let vazio_json = json!({ "app": "mountvia", "version": 1, "rev": 0, "nodes": [], "meta": {} });
                                 let _ = self.gravar_base(&vazio_json);
                                 let mut ix = self.index.lock().unwrap_or_else(|e| e.into_inner());
                                 ix.reset();
@@ -1503,13 +1500,13 @@ impl Engine {
         let letra_pedida = letter.as_ref().and_then(|l| l.trim().chars().next()).map(|c| c.to_ascii_uppercase());
         if let Some(l) = letra_pedida { self.cfg_set(|c| { c.set("letter", l.to_string()); }); } else {
             let livres = self.refresh_letters().await;
-            let pref = self.cfg(|c| c.str("letter")).unwrap_or_else(|| "T".into());
+            let pref = self.cfg(|c| c.str("letter")).unwrap_or_else(|| "M".into());
             if !livres.contains(&pref) && !livres.is_empty() {
-                let nova = if livres.contains(&"T".to_string()) { "T".to_string() } else { livres.last().cloned().unwrap_or_else(|| "T".into()) };
+                let nova = if livres.contains(&"M".to_string()) { "M".to_string() } else { livres.last().cloned().unwrap_or_else(|| "M".into()) };
                 self.cfg_set(|c| { c.set("letter", nova); });
             }
         }
-        let letra = self.cfg(|c| c.str("letter")).unwrap_or_else(|| "T".into()).chars().next().unwrap_or('T').to_ascii_uppercase();
+        let letra = self.cfg(|c| c.str("letter")).unwrap_or_else(|| "M".into()).chars().next().unwrap_or('M').to_ascii_uppercase();
         let token = self.rotar_token();
         let label = mount::clean_drive_name(&self.cfg(|c| c.str("driveName")).unwrap_or_default());
         let cache_gb = self.cfg(|c| c.i64("cacheSizeGB")).unwrap_or(10);
@@ -1637,7 +1634,7 @@ impl Engine {
             let atual = self.cfg(|c| c.str("pastaCache")).unwrap_or_default();
             if novo != atual {
                 if !novo.is_empty() { let _ = std::fs::create_dir_all(&novo); }
-                if let Some(l) = self.mounter.current_letter() { if !novo.is_empty() && novo.to_uppercase().starts_with(&format!("{}:", l)) { return Err("The cache cannot live inside the Tele2Drive drive itself.".into()); } }
+                if let Some(l) = self.mounter.current_letter() { if !novo.is_empty() && novo.to_uppercase().starts_with(&format!("{}:", l)) { return Err("The cache cannot live inside the Mountvia drive itself.".into()); } }
                 self.cfg_set(|c| { if novo.is_empty() { c.remove("pastaCache"); } else { c.set("pastaCache", novo.clone()); } });
                 if let Some(p) = self.previas.lock().unwrap_or_else(|e| e.into_inner()).clone() { p.limpar(); }
                 *self.mounter.cache_dir.lock().unwrap_or_else(|e| e.into_inner()) = self.pasta_cache().join("cache");
@@ -1993,9 +1990,9 @@ impl Engine {
             || cache.get("checadoEm").and_then(|v| v.as_i64()).map(|t| now_ms() - t > 3600 * 1000).unwrap_or(true);
         if precisa {
             let repo_busca = repo.clone();
-            let r = crate::updater::buscar_release(&repo_busca);
+            let r = crate::updater::buscar_release_para_versao(&repo_busca, &atual);
             match r {
-                Ok(rel) => {
+                Ok(Some(rel)) => {
                     if !crate::updater::url_release_valida_para(&repo, &rel.page_url)
                         || !crate::updater::url_download_valida_para(&repo, &rel.asset_url) {
                         return Err("The update repository returned an unexpected release link.".into());
@@ -2005,6 +2002,11 @@ impl Engine {
                             "checadoEm": now_ms(), "repo": repo, "tag": rel.tag, "url": rel.page_url,
                             "assetUrl": rel.asset_url, "digest": rel.digest, "size": rel.size,
                         }));
+                    });
+                }
+                Ok(None) => {
+                    self.cfg_set(|c| {
+                        c.set("atualizacao", json!({ "checadoEm": now_ms(), "repo": repo }));
                     });
                 }
                 Err(e) => {
@@ -2063,15 +2065,10 @@ impl Engine {
         let repo = self.repo_atualizacao();
         let atual = config::app_version().to_string();
         let repo_busca = repo.clone();
-        let rel = tokio::task::spawn_blocking(move || crate::updater::buscar_release(&repo_busca))
-            .await.map_err(|e| format!("update task failed: {}", e))??;
-        if !crate::updater::url_release_valida_para(&repo, &rel.page_url)
-            || !crate::updater::url_download_valida_para(&repo, &rel.asset_url) {
-            return Err("The update repository returned an unexpected release link.".into());
-        }
-        if !deve_instalar_atualizacao(&atual, &rel.tag) {
-            return Err(format!("Tele2Drive {} is already up to date.", atual));
-        }
+        let atual_busca = atual.clone();
+        let rel = tokio::task::spawn_blocking(move || crate::updater::buscar_release_para_versao(&repo_busca, &atual_busca))
+            .await.map_err(|e| format!("update task failed: {}", e))??
+            .ok_or_else(|| format!("Mountvia {} is already up to date.", atual))?;
         let current = std::env::current_exe().map_err(|e| format!("Could not locate the running app: {}", e))?;
         let exe_dir = current.parent().ok_or_else(|| "The app has no folder.".to_string())?.to_path_buf();
         let exe_name = current.file_name().and_then(|n| n.to_str()).ok_or_else(|| "Bad app file name.".to_string())?.to_string();
@@ -2148,7 +2145,7 @@ mod backup_tests {
     use std::path::Path;
 
     fn test_dir(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("t2d-backup-test-{}-{}", tag, rand_hex(6)));
+        let dir = std::env::temp_dir().join(format!("mountvia-backup-test-{}-{}", tag, rand_hex(6)));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -2166,12 +2163,12 @@ mod backup_tests {
     }
 
     fn empty_index_json() -> Value {
-        json!({ "app": "xerife-teledisco", "version": 1, "rev": 0, "nodes": [], "meta": {} })
+        json!({ "app": "mountvia", "version": 1, "rev": 0, "nodes": [], "meta": {} })
     }
 
     fn base_index_json(rev: i64) -> Value {
         json!({
-            "app": "xerife-teledisco", "version": 1, "rev": rev, "nodes": [
+            "app": "mountvia", "version": 1, "rev": rev, "nodes": [
                 { "path": "/", "type": "dir" },
                 { "path": "/a.txt", "type": "file", "size": 1, "parts": [{ "msgId": 5, "size": 1 }], "mtime": 1, "ctime": 1 }
             ], "meta": {}
@@ -2329,7 +2326,7 @@ mod backup_tests {
 
     fn two_file_index(rev: i64) -> Value {
         json!({
-            "app": "xerife-teledisco", "version": 1, "rev": rev, "nodes": [
+            "app": "mountvia", "version": 1, "rev": rev, "nodes": [
                 { "path": "/", "type": "dir" },
                 { "path": "/a.txt", "type": "file", "size": 1, "parts": [{ "msgId": 5, "size": 1 }], "mtime": 1, "ctime": 1 },
                 { "path": "/b.txt", "type": "file", "size": 1, "parts": [{ "msgId": 6, "size": 1 }], "mtime": 1, "ctime": 1 }
@@ -2383,6 +2380,14 @@ mod backup_tests {
         assert_eq!(cursor, 1);
         let run2 = [(2, true), (3, true)];
         assert_eq!(avancar_cursor_sync(cursor, &run2), 3);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn state_default_drive_letter_is_m() {
+        let dir = test_dir("letter-default");
+        let eng = test_engine(&dir);
+        assert_eq!(eng.state()["letter"], "M");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
