@@ -1,30 +1,19 @@
-Tele2Drive-Rust — license of use
-Copyright (c) 2026 Artleboss2 (Rust edition)
-English fork "Tele2Drive" Copyright (c) 2026 dimzfrantic
-Original program "Xerife TeleDisco" Copyright (c) 2026 Xerife Tech · youtube.com/@xerifetech
+Mountvia — license of use
+Copyright (c) 2026 Artleboss2
 
-This is an unofficial Rust edition of Tele2Drive, which is an English fork of Xerife TeleDisco.
-It is distributed under the same terms as the original program, reproduced below in English.
-The original Portuguese text in LICENCA.txt is the authoritative version; if the two ever
-disagree, LICENCA.txt wins.
-
-Tele2Drive is FREE.
+Mountvia is FREE.
 
 You may:
   • use it on as many computers as you like, at home or at work;
-  • share the installer or the portable version without modifying the files, as long as the credit
-    "Created by Xerife Tech" is kept;
+  • share the installer or the portable package without modifying the files;
   • study the code and build your own copy for personal use, with your own Telegram app key
     (my.telegram.org).
 
 You may not:
-  • sell Tele2Drive, charge for it, or bundle it into paid packages;
+  • sell Mountvia, charge for it, or bundle it into paid packages;
   • distribute modified versions as if they were the original.
 
-This edition is published as source code with clear attribution to Xerife Tech and dimzfrantic,
-under a different name and identity, and it is not presented as the original program.
-
-Tele2Drive is not affiliated with Telegram. Files stay in the user's own account, and the user is
+Mountvia is not affiliated with Telegram. Files stay in the user's own account, and the user is
 responsible for what is stored there and for following Telegram's terms. The program is provided
 "as is", without warranties of any kind: the authors are not liable for damage or data loss. Keep a
 copy of anything irreplaceable in more than one place.
