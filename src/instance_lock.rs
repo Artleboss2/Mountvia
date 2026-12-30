@@ -1,4 +1,4 @@
-// One running Tele2Drive per data folder. A second copy would share index, config, sessions
+// One running Mountvia per data folder. A second copy would share index, config, sessions
 // and temp files with the first one, so it must stop before loading any state.
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -15,7 +15,7 @@ fn lock_name(path: &Path) -> String {
     let mut h = Sha256::new();
     h.update(s.as_bytes());
     let hex: String = h.finalize().iter().take(16).map(|b| format!("{:02x}", b)).collect();
-    format!("Local\\Tele2Drive-{}", hex)
+    format!("Local\\Mountvia-{}", hex)
 }
 
 #[cfg(windows)]
@@ -48,7 +48,7 @@ mod win {
         let err = unsafe { GetLastError() };
         if err == 183 { // ERROR_ALREADY_EXISTS
             unsafe { CloseHandle(handle); }
-            return Err("Tele2Drive is already running for this data folder. Close the other window first.".into());
+            return Err("Mountvia is already running for this data folder. Close the other window first.".into());
         }
         Ok(handle)
     }
@@ -83,12 +83,12 @@ impl InstanceLock {
         }
         #[cfg(not(windows))]
         {
-            let path = dir.join(".tele2drive.lock");
+            let path = dir.join(".mountvia.lock");
             let file = fs::OpenOptions::new().write(true).create_new(true).open(&path);
             match file {
                 Ok(f) => { drop(f); Ok(InstanceLock { path }) }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                    Err("Tele2Drive is already running for this data folder. Close the other window first.".into())
+                    Err("Mountvia is already running for this data folder. Close the other window first.".into())
                 }
                 Err(e) => Err(format!("Could not create the single-instance lock: {}", e)),
             }
@@ -128,7 +128,7 @@ mod tests {
     use crate::util::rand_hex;
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("t2d-lock-{}-{}", tag, rand_hex(6)));
+        let dir = std::env::temp_dir().join(format!("mountvia-lock-{}-{}", tag, rand_hex(6)));
         fs::create_dir_all(&dir).unwrap();
         dir
     }
