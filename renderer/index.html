@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tele2Drive</title>
+<title>Mountvia</title>
 <link rel="icon" id="favIcone" type="image/png" href="theme-icon.png">
 <link rel="stylesheet" href="style.css">
 <link id="linkTema" rel="stylesheet" href="theme.css">
@@ -13,7 +13,7 @@
 <header class="topo">
   <div class="marca">
     <img class="imgIcone" src="theme-icon.png" alt="">
-    <div><b>Tele2Drive</b><small>Telegram as a drive</small></div>
+    <div><b>Mountvia</b><small>Telegram as a drive</small></div>
   </div>
   <nav>
     <button class="nav ativo" data-tela="unidade">Drive</button>
@@ -35,12 +35,12 @@
   <!-- Login: QR Code or phone -->
   <section id="telaLogin" class="tela oculto">
     <h1>Sign in to <span class="neon">Telegram</span></h1>
-    <p class="sub">After signing in everything is automatic: the private channel <b>Tele2Drive</b> is created in your account and the drive is mounted.</p>
-    <div class="aviso beta">⚠️ <b>Beta version.</b> Tele2Drive is still being tested: only use it with files you have a copy of somewhere else. Don't put your only personal or important files here for now.</div>
-    <p class="erro-inline oculto" id="semChave">This copy has no Telegram app key yet. Enter your own api_id and api_hash below to be able to sign in.</p>
+    <p class="sub">After signing in everything is automatic: your private storage channel (named <b>Mountvia</b> on new accounts) is ready and the drive is mounted.</p>
+    <div class="aviso beta">⚠️ <b>Beta version.</b> Mountvia is still being tested: only use it with files you have a copy of somewhere else. Don't put your only personal or important files here for now.</div>
+    <p class="erro-inline oculto" id="semChave">This copy has no Telegram app key yet. Enter your own api_id and api_hash here to sign in.</p>
     <div class="cartao oculto" id="passoChave">
       <h2>Telegram app key</h2>
-      <p class="dica">Tele2Drive talks to Telegram with an app key registered at <b>my.telegram.org</b> → API development tools. Create one (free), then paste the two values here. They are stored on this computer only.</p>
+      <p class="dica">Mountvia talks to Telegram with an app key registered at <b>my.telegram.org</b> → API development tools. Create one (free), then paste the two values here. They are stored on this computer only.</p>
       <div class="linha">
         <label>api_id<input id="apiIdLogin" inputmode="numeric" placeholder="1234567" autocomplete="off"></label>
         <label>api_hash<input id="apiHashLogin" type="password" placeholder="32 hex characters" autocomplete="off"></label>
@@ -89,11 +89,11 @@
 
   <!-- Panel -->
   <section id="telaUnidade" class="tela oculto">
-    <div class="aviso beta">⚠️ <b>Beta version.</b> Tele2Drive is still being tested: only use it with files you have a copy of somewhere else. Don't put your only personal or important files here for now.</div>
+    <div class="aviso beta">⚠️ <b>Beta version.</b> Mountvia is still being tested: only use it with files you have a copy of somewhere else. Don't put your only personal or important files here for now.</div>
     <div class="disco" id="disco">
       <div class="disco-icone"><img class="imgIcone" src="theme-icon.png" alt=""></div>
       <div class="disco-info">
-        <h1 id="discoTitulo">Tele2Drive</h1>
+        <h1 id="discoTitulo">Mountvia</h1>
         <p id="discoSub" class="sub">Unmounted</p>
         <div class="barra"><i class="cheio-2"></i></div>
         <small id="discoUso">∞ free</small>
@@ -118,7 +118,7 @@
       <div id="atividade" class="atividade"><p class="vazio">No transfers right now.</p></div>
     </div>
     <div class="aviso oculto" id="avisoWinfsp">
-      <span>The <b>WinFsp</b> component is missing: without it the drive only accepts files up to 50 MB. It ships with Tele2Drive, just install it (Windows will ask for permission).</span>
+      <span>The <b>WinFsp</b> component is missing: without it the drive only accepts files up to 50 MB. It ships with Mountvia, just install it (Windows will ask for permission).</span>
       <button class="prim" id="btWinfsp">Install WinFsp</button>
     </div>
   </section>
@@ -128,7 +128,7 @@
     <p class="sub">Brings into the drive the files you already have on Telegram, organized into folders. Imported files are referenced from their original message and use no extra Telegram space.</p>
     <div class="cartao">
       <h2>How it looks in the drive</h2>
-      <p class="dica caminho">Tele2Drive\Telegram\<b>Chat name</b>\Photos · Videos · Music · Documents · Programs · Archives · Other</p>
+      <p class="dica caminho">Mountvia\Telegram\<b>Chat name</b>\Photos · Videos · Music · Documents · Programs · Archives · Other</p>
       <p class="dica">Deleting a file from that folder only removes it from the drive: the original message stays on Telegram. Stickers, GIFs, voice notes and round videos are left out.</p>
       <div class="sync-status" id="syncStatus">Not synced yet.</div>
       <div class="barra oculto" id="syncBarra"><i class="anda"></i></div>
@@ -167,7 +167,7 @@
     </div>
     <div class="cartao">
       <h2>Other computers</h2>
-      <p class="dica">Install Tele2Drive on the other computer and sign in with the <b>same account</b>. The drive shows up the same, with the same folders and files. What you change on one computer shows up on the other in about 1 minute.</p>
+      <p class="dica">Install Mountvia on the other computer and sign in with the <b>same account</b>. The drive shows up the same, with the same folders and files. What you change on one computer shows up on the other in about 1 minute.</p>
       <div class="acoes"><button class="sec" id="btBuscar">Check for changes now</button></div>
     </div>
   </section>
@@ -194,13 +194,13 @@
     <div class="cartao">
       <h2>Updates</h2>
       <label>Update source (GitHub repository)<input id="optUpdateRepo" type="url" spellcheck="false" placeholder="https://github.com/owner/repo" autocomplete="off"></label>
-      <p class="dica">Tele2Drive checks this repository's GitHub releases for updates and downloads them from there. Paste a link like https://github.com/owner/repo. The latest release must include Tele2Drive-Public-Portable.exe with a SHA-256 digest. The default is the official Tele2Drive repository.</p>
+      <p class="dica">Mountvia checks this repository's GitHub releases for updates and downloads them from there. Paste a link like https://github.com/owner/repo. The latest release must include Mountvia-Public-Portable.exe with a SHA-256 digest. The default is the official Mountvia repository.</p>
       <div class="acoes"><button class="sec" id="btChecarAtualizacao">Check for updates</button></div>
     </div>
     <div class="cartao">
       <label class="chave"><input type="checkbox" id="optAutoMount"> Mount the drive automatically on startup</label>
       <label class="chave"><input type="checkbox" id="optAutoStart"> Start with Windows</label>
-      <label>Drive name (shown in File Explorer)<input id="optDriveName" type="text" maxlength="32" placeholder="Tele2Drive"></label>
+      <label>Drive name (shown in File Explorer)<input id="optDriveName" type="text" maxlength="32" placeholder="Mountvia"></label>
       <p class="dica">Saving a new name remounts the drive. It does not rename the Telegram channel. Needs WinFsp.</p>
       <h2>How copies go to Telegram</h2>
       <label class="chave opcao"><input type="radio" name="modoEnvio" value="direto"><span><b>Direct upload (recommended)</b><br><small>The file goes straight to Telegram while you copy. Nothing is stored on drive C:. The Windows copy window moves at the real upload pace, so it can take longer.</small></span></label>
@@ -234,14 +234,14 @@
     </div>
     <div class="cartao oculto" id="cartaoPool">
       <h2>Multiple accounts (safer speed-up)</h2>
-      <p class="dica">Connect up to 20 Telegram accounts. Tele2Drive adds every account to your private channel and shares the uploads between them. Uploads take turns between the accounts and every account keeps the <b>Balanced</b> pace, so every account stays slow and safe while together they upload faster.</p>
+      <p class="dica">Connect up to 20 Telegram accounts. Mountvia adds every account to your private channel and shares the uploads between them. Uploads take turns between the accounts and every account keeps the <b>Balanced</b> pace, so every account stays slow and safe while together they upload faster.</p>
       <p class="dica">The main account counts as one of the 20. Only add accounts that belong to you. Large files go as part files from different accounts, and still show as one file in File Explorer. While accounts send, a temporary copy stays in the cache folder and is deleted when the upload finishes. This mode always uses the Balanced pace, even if you selected another pace above.</p>
       <label class="chave"><input type="checkbox" id="optPoolAtivo"> Use the account pool for uploads</label>
       <p class="dica" id="poolResumo"></p>
       <p class="dica" id="poolEstado"></p>
       <div class="convs" id="poolContas"></div>
       <h2>Create helper accounts automatically</h2>
-      <p class="dica">No phone number needed: Tele2Drive asks <b>@BotFather</b> to create helper accounts (Telegram bots) with your main account, adds them to your channel as posters and uses them for uploads like any extra account. Telegram lets one account have up to 20 bots, but @BotFather usually lets you create only 5 new bots in 24 hours; after that it asks you to wait 24 hours. Each helper takes a few seconds, and Tele2Drive shows @BotFather's message when it asks you to wait.</p>
+      <p class="dica">No phone number needed: Mountvia asks <b>@BotFather</b> to create helper accounts (Telegram bots) with your main account, adds them to your channel as posters and uses them for uploads like any extra account. Telegram lets one account have up to 20 bots, but @BotFather usually lets you create only 5 new bots in 24 hours; after that it asks you to wait 24 hours. Each helper takes a few seconds, and Mountvia shows @BotFather's message when it asks you to wait.</p>
       <div class="linha pool-linha" id="poolBoxBots">
         <label>How many helper accounts<input id="poolBotsQtd" type="number" min="1" max="19" value="5" inputmode="numeric"></label>
         <button class="prim" id="btPoolCriarBots">Create helper accounts</button>
@@ -252,7 +252,7 @@
         <button class="sec" id="btPoolImportarBots">Find and add existing helper bots</button>
       </div>
       <h2>Add an account</h2>
-      <p class="dica">Enter the other account's phone number. Tele2Drive signs it in, adds it to the channel and gives it permission to post. You can remove an account at any time.</p>
+      <p class="dica">Enter the other account's phone number. Mountvia signs it in, adds it to the channel and gives it permission to post. You can remove an account at any time.</p>
       <div class="linha pool-linha" id="poolBoxTel">
         <label>Phone number (with country code)<input id="poolTel" placeholder="+1 555 000 0000" inputmode="tel" autocomplete="off"></label>
         <button class="prim" id="btPoolCodigo">Send code</button>
@@ -271,8 +271,8 @@
     </div>
     <div class="cartao">
       <h2>File encryption (optional)</h2>
-      <p class="dica">Comes turned off. When you turn it on, every file you upload is <b>encrypted here on your computer</b> (AES-256) before going to Telegram. There it stays as a scrambled file with a random name: <b>nobody can open it</b>, not even Telegram itself, nor anyone who gets into your account. It only opens through Tele2Drive, with your account and your encryption password.</p>
-      <div class="aviso">If you forget that password, the encrypted files cannot be recovered by anyone. And they don't open in the Telegram app on your phone, only through Tele2Drive. Files already in the drive don't change: it applies to the next uploads.</div>
+      <p class="dica">Comes turned off. When you turn it on, every file you upload is <b>encrypted here on your computer</b> (AES-256) before going to Telegram. There it stays as a scrambled file with a random name: <b>nobody can open it</b>, not even Telegram itself, nor anyone who gets into your account. It only opens through Mountvia, with your account and your encryption password.</p>
+      <div class="aviso">If you forget that password, the encrypted files cannot be recovered by anyone. And they don't open in the Telegram app on your phone, only through Mountvia. Files already in the drive don't change: it applies to the next uploads.</div>
       <p class="dica" id="cifraStatus"></p>
       <div id="cifraNova" class="oculto">
         <div class="linha">
@@ -300,7 +300,7 @@
     </div>
     <div class="cartao">
       <h2>Telegram app key</h2>
-      <p class="dica" id="chaveIntro">Tele2Drive talks to Telegram with an app key (api_id and api_hash) registered at my.telegram.org.</p>
+      <p class="dica" id="chaveIntro">Mountvia talks to Telegram with an app key (api_id and api_hash) registered at my.telegram.org.</p>
       <p class="dica" id="chaveStatus"></p>
       <details class="avancado" id="chaveDetalhes">
         <summary>Use my own api_id and api_hash</summary>
@@ -317,7 +317,7 @@
     </div>
     <div class="cartao">
       <h2>Account and data</h2>
-      <p class="dica">Files are stored in the private channel <b id="nomeCanal">Tele2Drive</b>. The index (names and folders) is also saved in the channel, pinned.</p>
+      <p class="dica">Files are stored in the private channel <b id="nomeCanal">Mountvia</b>. The index (names and folders) is also saved in the channel, pinned.</p>
       <div class="acoes">
         <button class="sec" id="btBackup">Save index to Telegram now</button>
         <button class="sec" id="btDados">Open data folder</button>
@@ -335,8 +335,8 @@
 </main>
 
 <footer class="rodape">
-  <span>Modified by <b>dimzfrantic</b> · Based on Xerife TeleDisco</span>
-  <span id="versaoApp">v0.16.0</span>
+  <span>Mountvia · Telegram as a drive</span>
+  <span id="versaoApp">v1.0.0</span>
 </footer>
 <script type="module" src="app.js"></script>
 </body>
