@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 const SECRET_KEYS: [&str; 3] = ["apiHash", "session", "chaveCifra"];
-const APP_VERSION: &str = "0.16.0";
+const APP_VERSION: &str = "1.0.0";
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 #[repr(C)]
@@ -212,6 +212,13 @@ impl Config {
             if SECRET_KEYS.contains(&k.as_str()) || SECRET_KEYS.iter().any(|s| format!("{}Enc", s) == k) { continue; }
             cfg.map.insert(k, v);
         }
+        // Older builds saved T: as the default drive letter. Migrate that default to M: once;
+        // a later explicit choice of T: is kept.
+        if cfg.map.get("letter").and_then(|v| v.as_str()) == Some("T")
+            && cfg.map.get("driveLetterDefault").and_then(|v| v.as_str()) != Some("M") {
+            cfg.map.insert("letter".into(), Value::String("M".into()));
+        }
+        cfg.map.entry("driveLetterDefault".to_string()).or_insert_with(|| Value::String("M".into()));
         cfg
     }
 
@@ -293,7 +300,12 @@ impl Config {
     }
     pub fn set(&mut self, key: &str, v: impl Into<Value>) { self.map.insert(key.to_string(), v.into()); }
     pub fn remove(&mut self, key: &str) { self.map.remove(key); }
-    pub fn is_public(&self) -> bool { cfg!(feature = "public") || std::env::var("T2D_VARIANT").map(|v| v == "public").unwrap_or(true) }
+    pub fn is_public(&self) -> bool { cfg!(feature = "public") || env_nao_vazio("MOUNTVIA_VARIANT").map(|v| v == "public").unwrap_or(true) }
+}
+
+/// Reads an environment variable, treating an empty value as unset so the legacy fallback still works.
+pub(crate) fn env_nao_vazio(nome: &str) -> Option<String> {
+    std::env::var(nome).ok().filter(|v| !v.is_empty())
 }
 
 pub fn app_version() -> &'static str { APP_VERSION }
@@ -330,7 +342,7 @@ fn electron_storage_key() -> Option<[u8; 32]> {
     if let Ok(rd) = fs::read_dir(&base) {
         for e in rd.flatten() {
             let name = e.file_name().to_string_lossy().to_lowercase();
-            if name.contains("tele2drive") || name.contains("teledisco") { dirs.push(e.path()); }
+            if name.contains("mountvia") { dirs.push(e.path()); }
         }
     }
     for d in dirs {
@@ -357,14 +369,14 @@ fn oscrypt_v10(raw: &[u8]) -> Result<Vec<u8>, String> {
 #[cfg(not(windows))]
 fn oscrypt_v10(_raw: &[u8]) -> Result<Vec<u8>, String> { Err("Electron safeStorage is only available on Windows".to_string()) }
 
-/// Embedded app key (personal build only): env vars or an obfuscated chave-api.dat next to the exe.
+/// Embedded app key: env vars or an obfuscated chave-api.dat next to the exe.
 pub fn embedded_api_key() -> Option<(String, String)> {
-    if let (Ok(id), Ok(hash)) = (std::env::var("TELEDISCO_API_ID"), std::env::var("TELEDISCO_API_HASH")) {
-        if !id.is_empty() && !hash.is_empty() { return Some((id, hash)); }
+    if let (Some(id), Some(hash)) = (env_nao_vazio("MOUNTVIA_API_ID"), env_nao_vazio("MOUNTVIA_API_HASH")) {
+        return Some((id, hash));
     }
     let exe_dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
     let candidates = [exe_dir.join("chave-api.dat"), exe_dir.join("resources").join("chave-api.dat"), exe_dir.join("src").join("chave-api.dat")];
-    let k = b"XerifeTech-TeleDisco";
+    let k = b"Mountvia-Key-2026";
     for p in candidates {
         if let Ok(txt) = fs::read_to_string(&p) {
             let Ok(raw) = base64::engine::general_purpose::STANDARD.decode(txt.trim()) else { continue };
@@ -395,7 +407,7 @@ mod tests {
     use super::*;
 
     fn temp_dir(nome: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("t2d-config-test-{}-{}-{}", nome, std::process::id(), crate::util::now_ms()));
+        let d = std::env::temp_dir().join(format!("mountvia-config-test-{}-{}-{}", nome, std::process::id(), crate::util::now_ms()));
         let _ = fs::remove_dir_all(&d);
         let _ = fs::create_dir_all(&d);
         d
@@ -560,5 +572,30 @@ mod tests {
             assert_eq!(fs::read_to_string(d.join("config.json.bak")).unwrap(), old_bak);
             let _ = fs::remove_dir_all(&d);
         }
+    }
+
+    #[test]
+    fn old_default_drive_letter_becomes_m_but_explicit_t_is_kept() {
+        let d = temp_dir("letter");
+        fs::write(d.join("config.json"), r#"{"letter":"T"}"#).unwrap();
+        let mut c = Config::load(&d);
+        assert_eq!(c.str("letter").as_deref(), Some("M"));
+        c.save().unwrap();
+        c.set("letter", "T");
+        c.save().unwrap();
+        let again = Config::load(&d);
+        assert_eq!(again.str("letter").as_deref(), Some("T"));
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn env_nao_vazio_ignores_empty_values() {
+        assert_eq!(env_nao_vazio("MOUNTVIA_TEST_MISSING_VAR_9f3a"), None);
+        let key = "MOUNTVIA_TEST_EMPTY_VAR_9f3a";
+        std::env::set_var(key, "");
+        assert_eq!(env_nao_vazio(key), None);
+        std::env::set_var(key, "legacy-value");
+        assert_eq!(env_nao_vazio(key).as_deref(), Some("legacy-value"));
+        std::env::remove_var(key);
     }
 }
