@@ -71,6 +71,15 @@ If you have your own `chave-api.dat`, `scripts/package-release.ps1` also creates
 `dist\Mountvia-Personal.zip`). That copy signs in with QR Code or phone without asking for the
 app key. Keep it private: anyone with the file can use your app key.
 
+To install the Personal package for daily use and add a **Mountvia** shortcut on the desktop:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-desktop.ps1
+```
+
+It copies `dist\Mountvia-Personal\` to `%LOCALAPPDATA%\Programs\Mountvia` and creates
+`Mountvia.lnk` on the desktop. Keep that folder private too, because it contains `chave-api.dat`.
+
 Requirements:
 
 - Windows 10 or Windows 11 (64-bit).
