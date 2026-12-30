@@ -1,0 +1,43 @@
+[package]
+name = "tele2drive"
+version = "0.16.0"
+edition = "2021"
+description = "Tele2Drive-Rust - use Telegram as an unlimited drive on Windows (native Rust edition)"
+license-file = "LICENSE"
+repository = "https://github.com/Artleboss2/Tele2Drive-Rust"
+readme = "README.md"
+publish = false
+
+[[bin]]
+name = "tele2drive"
+path = "src/main.rs"
+
+[features]
+# public = build without an embedded app key (the user enters their own api_id / api_hash)
+public = []
+
+[dependencies]
+wry = "0.58"
+tao = "0.38"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util", "net", "process"] }
+grammers-client = "0.12"
+grammers-session = { version = "0.12", default-features = false, features = ["serde"] }
+grammers-tl-types = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+aes = "0.8"
+ctr = "0.9"
+aes-gcm = "0.10"
+scrypt = "0.11"
+sha2 = "0.10"
+rand = "0.8"
+base64 = "0.22"
+qrcode = "0.14"
+png = "0.18"
+ureq = { version = "2", default-features = false, features = ["tls"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -1,0 +1,14 @@
+/target/
+*.log
+
+# Local app data and build output
+/Tele2Drive-dados/
+/dist/
+/apikey.txt
+/.apikey.txt
+/chave-api.dat
+/src/chave-api.dat
+
+# Support binaries are downloaded, not committed (see README)
+/vendor/rclone.exe
+/vendor/winfsp.msi

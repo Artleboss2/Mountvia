@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Secret scan
+        run: node build/check-secrets.js
+
+      - name: Secret scanner self-test
+        run: node build/check-secrets.js --self-test
+
+      - name: UI wiring check
+        run: node build/check-ui.js
+
+      - name: Renderer syntax check
+        shell: bash
+        run: node --input-type=module --check < renderer/app.js
+
+      - name: Rust tests
+        run: cargo test --release --locked
+
+      - name: Rust public build
+        run: cargo build --release --locked --features public
