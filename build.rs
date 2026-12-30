@@ -1,5 +1,5 @@
 // Embeds the app icon into the Windows executable so Explorer, the taskbar and Alt-Tab show the
-// Tele2Drive logo instead of the default program icon. Uses the Windows SDK resource compiler
+// Mountvia logo instead of the default program icon. Uses the Windows SDK resource compiler
 // (rc.exe) directly, so there is no extra build dependency; on other platforms there is nothing to do.
 use std::path::PathBuf;
 use std::process::Command;
@@ -32,8 +32,8 @@ fn main() {
     let raiz = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
     let ico = raiz.join("assets").join("icon.ico");
-    let rc = out.join("tele2drive.rc");
-    let res = out.join("tele2drive.res");
+    let rc = out.join("mountvia.rc");
+    let res = out.join("mountvia.res");
     // resource strings use backslash escapes, so Windows paths need doubled backslashes
     let ico_rc = ico.display().to_string().replace('\\', "\\\\");
     let _ = std::fs::write(&rc, format!("1 ICON \"{}\"\n", ico_rc));
