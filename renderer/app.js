@@ -1,11 +1,11 @@
-// Tele2Drive interface (no Node: only window.api via preload)
+// Mountvia interface (no Node: only window.api via preload)
 const $ = (id) => document.getElementById(id);
 const api = window.api;
 let estado = null;
 let telaAtual = 'unidade';
 let aba = 'qr';
 let qrPedido = false;
-let editandoChave = false;   // public build: user asked to change the key from the login screen
+let editandoChave = false;   // user opened the app-key form from the login screen
 let temaSalvoAplicado = null; // last accent color confirmed by the engine (state)
 
 const fmt = (b) => {
@@ -144,22 +144,22 @@ function render(s) {
   if (s.user) $('usuario').querySelector('b').textContent = s.user.name || s.user.phone;
 
   const semChave = !s.hasApi;
-  const publico = s.variante === 'public';
-  // The key form owns the screen when there is no key yet (first run of the public build) or when
-  // the user asked to change it from the login screen.
-  const formChave = semChave || editandoChave;
-  $('semChave').classList.toggle('oculto', !semChave);
-  $('telaLogin').classList.toggle('modo-chave', semChave);
+  // The login screen opens on QR Code / Phone. The key form appears only when the user asks for it
+  // or tries to sign in without a key (a fresh copy of a build with no built-in key).
+  const formChave = editandoChave;
+  $('semChave').classList.toggle('oculto', !(formChave && semChave));
+  $('telaLogin').classList.remove('modo-chave');
   if (!logado) {
     telaAtual = 'unidade';   // nav is hidden while signed out: never leave a dead screen open
     mostrar('telaLogin');
     $('passoChave').classList.toggle('oculto', !formChave);
-    $('btCancelarChave').classList.toggle('oculto', !editandoChave);
-    $('linhaTrocarChave').classList.toggle('oculto', !(publico && !formChave));
+    $('btCancelarChave').classList.toggle('oculto', !formChave);
+    const inicio = s.status === 'desconectado' || s.status === 'aguardando-qr';
+    $('linhaTrocarChave').classList.toggle('oculto', !(inicio && !formChave));
+    $('btTrocarChave').textContent = semChave ? 'Enter app key' : 'Change app key';
     const reconectando = s.status === 'reconectando';
     $('passoReconectando').classList.toggle('oculto', !reconectando);
     $('dicaReconectando').textContent = s.semRede ? 'No internet, or Telegram did not answer. Retrying on its own... (your login is still saved)' : 'Using your saved login. No need to scan again.';
-    const inicio = s.status === 'desconectado' || s.status === 'aguardando-qr';
     $('abas').classList.toggle('oculto', !inicio || formChave);
     $('passoQr').classList.toggle('oculto', formChave || !(inicio && aba === 'qr'));
     $('passoTel').classList.toggle('oculto', formChave || !(inicio && aba === 'tel'));
@@ -167,7 +167,11 @@ function render(s) {
     $('passoSenha').classList.toggle('oculto', s.status !== 'aguardando-senha');
     document.querySelectorAll('.aba').forEach((x) => x.classList.toggle('ativo', x.dataset.aba === aba));
     if (s.qr) { $('qrImg').src = s.qr.dataUrl; $('qrCarregando').classList.add('oculto'); }
-    else { $('qrImg').removeAttribute('src'); $('qrCarregando').classList.remove('oculto'); }
+    else {
+      $('qrImg').removeAttribute('src');
+      $('qrCarregando').textContent = semChave ? 'Add a Telegram app key to show the QR code.' : 'Generating QR Code…';
+      $('qrCarregando').classList.remove('oculto');
+    }
     // QR Code starts by itself, no clicking needed
     if (s.hasApi && !formChave && aba === 'qr' && s.status === 'desconectado' && !qrPedido) { qrPedido = true; chamar(null, 'qrIniciar'); }
     if (s.status === 'aguardando-qr') qrPedido = true;
@@ -189,12 +193,13 @@ function render(s) {
   $('letra').disabled = !!m;
   const sel = $('letra');
   const letras = [...new Set([...(m ? [m.letter] : []), ...s.freeLetters])].sort();
-  const atual = m ? m.letter : (sel.value || s.letter);
+  const preferida = s.letter || 'M';
+  const atual = m ? m.letter : (sel.value || preferida);
   if (sel.dataset.l !== letras.join()) {
     sel.innerHTML = letras.map((L) => `<option value="${L}">${L}:</option>`).join('');
     sel.dataset.l = letras.join();
   }
-  sel.value = letras.includes(atual) ? atual : (letras.includes(s.letter) ? s.letter : letras[letras.length - 1] || '');
+  sel.value = letras.includes(atual) ? atual : (letras.includes(preferida) ? preferida : (letras.includes('M') ? 'M' : letras[letras.length - 1] || ''));
   $('nArq').textContent = s.stats.files.toLocaleString('en-US');
   $('nPastas').textContent = s.stats.dirs.toLocaleString('en-US');
   $('nUso').textContent = fmt(s.stats.bytes);
@@ -266,8 +271,14 @@ document.querySelectorAll('.aba').forEach((b) => b.addEventListener('click', () 
   else qrPedido = false; // generates the QR again
   if (estado) render(estado);
 }));
-api.aoErro((m) => { toast(m, true); qrPedido = aba === 'qr'; setTimeout(() => { qrPedido = false; if (estado) render(estado); }, 5000); });
+api.aoErro((m) => {
+  toast(m, true);
+  if (estado && !estado.hasApi) { qrPedido = false; return; }
+  qrPedido = aba === 'qr';
+  setTimeout(() => { qrPedido = false; if (estado) render(estado); }, 5000);
+});
 $('btCodigo').onclick = async () => {
+  if (estado && !estado.hasApi) { editandoChave = true; recarregarEstado(); return; }
   const r = await chamar($('btCodigo'), 'enviarCodigo', $('tel').value);
   if (r) { $('dicaCod').textContent = r.viaApp ? 'The code arrived in the Telegram app (chat "Telegram").' : 'The code was sent by SMS.'; setTimeout(() => $('cod').focus(), 50); }
 };
@@ -368,7 +379,7 @@ function renderChave(k) {
     : 'No app key yet: enter your own below to be able to sign in.';
   $('chaveIntro').textContent = k.source === 'none'
     ? 'This build does not include an app key. Register your own at my.telegram.org (API development tools) and paste api_id and api_hash below.'
-    : 'Tele2Drive talks to Telegram with an app key (api_id and api_hash) registered at my.telegram.org. This build ships with one; you can use your own instead.';
+    : 'Mountvia talks to Telegram with an app key (api_id and api_hash) registered at my.telegram.org. This build ships with one; you can use your own instead.';
   $('chaveDetalhes').open = k.source !== 'builtin';
   $('btLimparChave').disabled = k.source !== 'user';
 }
@@ -388,9 +399,9 @@ async function salvarChave(idEl, hashEl, botao, primeiraVez) {
     }
     if (await chamar(botao, 'salvarChaveApi', id, hash)) {
       $(idEl).value = ''; $(hashEl).value = '';
-      toast('App key accepted. Scan the QR code to sign in.');
+      toast('App key accepted. Sign in with the QR code or your phone number.');
       editandoChave = false;
-      telaAtual = 'unidade';       // the drive screen now shows the QR code
+      telaAtual = 'unidade';       // the drive screen now shows the login tabs
       qrPedido = false;            // let the QR code start on the next update
       carregarOpcoes(); recarregarEstado();
     }
@@ -723,7 +734,7 @@ $('btBaixarAtualizacao').onclick = async () => {
       return;
     }
     const r = await chamar(null, 'instalarAtualizacao');
-    if (r) toast('Update downloaded and installed. Tele2Drive will restart.');
+    if (r) toast('Update downloaded and installed. Mountvia will restart.');
   } finally { bt.disabled = false; bt.textContent = rotulo; }
 };
 $('btIgnorarAtualizacao').onclick = async () => {
