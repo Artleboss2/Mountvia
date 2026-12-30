@@ -1,9 +1,10 @@
 # Tele2Drive-Rust: free promotion playbook
 
 This playbook lists free ways to promote the project and a free video workflow that looks
-professional. Rules, free limits and submission pages change often. **Check each site's current
-rules and pricing before you post or submit.** Do not promise "unlimited backup" without the beta
-and Telegram-terms caveats.
+professional. **Verification note:** live web lookup was unavailable while this playbook was
+prepared. Rules, free limits and submission pages change often. Items marked **Verify** use the
+official URL given; confirm them before posting, submitting or choosing a tool. Do not promise
+"unlimited backup" without the beta and Telegram-terms caveats.
 
 ## First: honest positioning
 
@@ -46,9 +47,9 @@ Keep these points visible everywhere:
    issue template is useful.
 7. Add a short `SECURITY.md` or security section in README: where to report a vulnerability
    privately, no secrets in issues/logs.
-8. Apply for **free code signing for open source** only if eligible: check SignPath Foundation
-   (`signpath.org`) and Certum's open-source signing program (`certum.pl`). They typically require
-   an OSI-approved license and CI signing; custom licenses may be rejected. Do not promise a
+8. **Verify** free code signing eligibility before applying: SignPath Foundation (`signpath.org`)
+   and Certum's open-source signing program (`certum.pl`). Such programs usually require an
+   OSI-approved license and CI signing, so this custom license may not qualify. Do not promise a
    signed binary until signed. Publish SHA-256 hashes now.
 9. Verify the license/attribution chain with the inherited `LICENCA.txt` before any paid or
    commercial-adjacent promotion. This is a legal review, not a marketing step.
@@ -82,8 +83,9 @@ Keep these points visible everywhere:
 
 ### 3. Software directories (free listings, moderated)
 
-Submit only where the app fits and the license is described honestly. Expect days to weeks and
-possible rejections. Never pay for "guaranteed features" and never buy reviews.
+**Verify** each current submission page, eligibility rule and free-listing policy before
+submitting. Submit only where the app fits and the license is described honestly. Expect days to
+weeks and possible rejections. Never pay for "guaranteed features" and never buy reviews.
 
 - **AlternativeTo** (`alternativeto.net`) — consumer discovery; add/claim the listing.
 - **Softpedia** (`softpedia.com`) — free submission; they rescan/mirror the binary.
@@ -119,9 +121,10 @@ Read the contribution guide before each PR; one well-formed PR per list, only if
   upvote requests. Post when the repo, release and demo work immediately. Put details and
   limitations in the first comment; answer technical questions honestly.
 - **Product Hunt** (`producthunt.com/launch`): free launch, paid promotion optional and not
-  required. Rules forbid incentivized upvotes, upvote pods and fake accounts. Prepare a 60–90 s
-  demo and a clear first comment. Expect modest results for a Windows utility; still useful for a
-  backlink and badge.
+  required. **Verify** current launch rules at `producthunt.com/launch` and `producthunt.com/legal`.
+  Rules forbid incentivized upvotes, upvote pods and fake accounts. Prepare a 60–90 s demo and a
+  clear first comment. Expect modest results for a Windows utility; still useful for a backlink
+  and badge.
 - **Reddit** (check sitewide self-promotion rules at `reddit.com/wiki/selfpromotion` and each
   subreddit's rules page; message moderators first):
   - Receptive showcase subs: `r/SideProject`, `r/coolgithubprojects`, `r/opensource`,
@@ -231,14 +234,17 @@ Read the contribution guide before each PR; one well-formed PR per list, only if
 |---|---|---|
 | Screen recording | **OBS Studio** (`obsproject.com`) | Record 1920×1080, 60 fps (or 30 for UI), constant frame rate, MKV, high quality; mic and desktop audio on separate tracks. Free, no watermark. |
 | Quick clips | **ShareX** (`getsharex.com`) | Windows region capture, GIF export, quick UI shots. |
-| Main editor | **DaVinci Resolve free** (`blackmagicdesign.com/products/davinciresolve`) | No watermark export; strong cutting, color, titles, Fairlight audio, subtitles. Free tier has limits (check current export/resolution/Studio-only features; needs a decent GPU). |
+| Main editor | **DaVinci Resolve free** (`blackmagicdesign.com/products/davinciresolve`) | **Verify** current free-vs-Studio limits, no-watermark export and 4K cap on the official page; strong cutting, color, titles, Fairlight audio and subtitles; needs a decent GPU. |
 | Backup editors | **Shotcut** (`shotcut.org`), **Kdenlive** (`kdenlive.org`) | GPL, no watermark, lighter hardware; use if Resolve runs poorly. |
 | Motion graphics | **Blender VSE** (`blender.org`) | Only for animated callouts/3D if needed; output is yours. |
 | Audio cleanup | **Audacity** (`audacityteam.org`) | Capture 2 s noise profile → Noise Reduction → 80 Hz high-pass → Loudness Normalization to −14 LUFS → compressor; export WAV. |
 | Captions | **Whisper** (`github.com/openai/whisper`) + **Subtitle Edit** (`github.com/SubtitleEdit/subtitleedit`) | Run locally, fix product names, export `.srt`; burn into vertical clips. |
 | Graphics | **GIMP** (`gimp.org`), **Inkscape** (`inkscape.org`), **Krita** (`krita.org`) | Thumbnails, arrows/callout badges, simple diagrams; no Pro upsell. |
 | Encode/compress | **FFmpeg** (`ffmpeg.org`), **HandBrake** (`handbrake.fr`) | Batch conversion, constant frame rate, compression. |
-| Hosting | YouTube (`youtube.com`), GitHub Pages / Cloudflare Pages | Free embedding; GitHub Pages/Cloudflare Pages for a landing page. |
+| Hosting | YouTube (`youtube.com`), GitHub Pages / Cloudflare Pages | Free embedding; GitHub Pages/Cloudflare Pages for a landing page. **Verify** current free limits before depending on them. |
+
+**Verify** the current free-tier limits, watermarks and license terms at every official URL above
+before picking the stack or promising a delivery date.
 
 ### Music and sound effects (check each track's license)
 
@@ -328,6 +334,17 @@ platform.
   wrong resolution.
 - Have a license file for every music/SFX item.
 - Disclose beta, license and lack of Telegram affiliation in the description and pinned comment.
+
+## Verify before launch (live web lookup was unavailable)
+
+- **Hacker News:** current Show HN and site guidelines (`news.ycombinator.com/showhn.html`, `news.ycombinator.com/newsguidelines.html`).
+- **Product Hunt:** current launch flow, free launch rules and upvote policy (`producthunt.com/launch`, `producthunt.com/legal`).
+- **Reddit:** sitewide self-promotion rules (`reddit.com/wiki/selfpromotion`) and each subreddit's current rules page.
+- **SignPath / Certum:** whether this custom license qualifies for free code signing (`signpath.org`, `certum.pl`).
+- **Package managers:** winget manifest requirements (`learn.microsoft.com/windows/package-manager/package/`), Scoop inclusion rules (`github.com/ScoopInstaller/Scoop/wiki`), Chocolatey Community Repository terms (`docs.chocolatey.org`).
+- **Directories:** current submission pages and free-listing rules for AlternativeTo, Softpedia, MajorGeeks, FossHub, SnapFiles, LO4D, PortableFreeware, OpenAlternative and LibHunt.
+- **Video tools:** DaVinci Resolve free-vs-Studio limits and no-watermark export; OBS current OS requirements; Canva free-plan watermark rules; Audacity privacy/telemetry status (`blackmagicdesign.com/products/davinciresolve`, `obsproject.com`, `canva.com/pricing`, `audacityteam.org`).
+- **Platforms:** YouTube recommended encoding (`support.google.com/youtube/answer/1722171`), Shorts/Reels/TikTok length limits, and any free hosting caps.
 
 ## Metrics and follow-up
 
