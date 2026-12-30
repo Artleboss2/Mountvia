@@ -1,4 +1,4 @@
-// GitHub release check and automatic in-place update for Tele2Drive.
+// GitHub release check and automatic in-place update for Mountvia.
 //
 // The update source is a configurable GitHub repository (`owner/repo`). Only release pages and
 // asset URLs on github.com for that exact repository are accepted, and an update is installed
@@ -11,8 +11,8 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-pub const REPO_PADRAO: &str = "Artleboss2/Tele2Drive-Rust";
-pub const ASSET_ATUALIZACAO: &str = "Tele2Drive-Public-Portable.exe";
+pub const REPO_PADRAO: &str = "Artleboss2/Mountvia";
+pub const ASSET_ATUALIZACAO: &str = "Mountvia-Public-Portable.exe";
 pub const MAX_DOWNLOAD_BYTES: u64 = 200 * 1024 * 1024;
 
 /// Parse a GitHub repository link or `owner/repo` into a strict `owner/repo` string.
@@ -98,6 +98,14 @@ pub fn versao_estrita(v: &str) -> Option<[u64; 3]> {
 
 fn tag_release_valido(tag: &str) -> bool {
     tag_seguro(tag) && versao_estrita(tag).is_some()
+}
+
+/// True only when the release tag is a strictly newer valid version than the running one.
+pub fn versao_mais_nova(atual: &str, tag: &str) -> bool {
+    match (versao_estrita(atual), versao_estrita(tag)) {
+        (Some(a), Some(t)) => t > a,
+        _ => false,
+    }
 }
 
 fn asset_seguro(nome: &str) -> bool {
@@ -208,8 +216,7 @@ fn hex_digest_valido(hex: &str) -> Option<String> {
     }
 }
 
-/// Parse and validate a GitHub "latest release" JSON payload for the given repository.
-pub fn parse_release_json(v: &Value, repo: &str) -> Result<ReleaseInfo, String> {
+fn parse_release_base(v: &Value, repo: &str) -> Result<(String, String, String), String> {
     let repo = normalizar_repo(repo)?;
     if v.get("draft").and_then(|d| d.as_bool()).unwrap_or(false)
         || v.get("prerelease").and_then(|p| p.as_bool()).unwrap_or(false)
@@ -231,6 +238,10 @@ pub fn parse_release_json(v: &Value, repo: &str) -> Result<ReleaseInfo, String> 
     }
     // Rebuild the URL with the validated repository, tag and canonical GitHub form.
     let page_url = tag_url(&repo, tag)?;
+    Ok((repo, tag.to_string(), page_url))
+}
+
+fn parse_release_assets(v: &Value, repo: &str, tag: String, page_url: String) -> Result<ReleaseInfo, String> {
     let assets = v
         .get("assets")
         .and_then(|a| a.as_array())
@@ -247,7 +258,7 @@ pub fn parse_release_json(v: &Value, repo: &str) -> Result<ReleaseInfo, String> 
         return Err("release asset URL is not a valid download link for this repository".into());
     }
     let partes_dl = partes_download(asset_url).ok_or("invalid release asset URL")?;
-    if !partes_dl.1.eq_ignore_ascii_case(tag) || partes_dl.2 != ASSET_ATUALIZACAO {
+    if !partes_dl.1.eq_ignore_ascii_case(&tag) || partes_dl.2 != ASSET_ATUALIZACAO {
         return Err("release asset URL does not match this release".into());
     }
     // Keep the canonical configured repo casing in the asset URL.
@@ -271,7 +282,7 @@ pub fn parse_release_json(v: &Value, repo: &str) -> Result<ReleaseInfo, String> 
         }
     };
     Ok(ReleaseInfo {
-        tag: tag.to_string(),
+        tag,
         page_url,
         asset_name: ASSET_ATUALIZACAO.to_string(),
         asset_url,
@@ -280,7 +291,21 @@ pub fn parse_release_json(v: &Value, repo: &str) -> Result<ReleaseInfo, String> 
     })
 }
 
-pub fn buscar_release(repo: &str) -> Result<ReleaseInfo, String> {
+/// Parse and validate a GitHub "latest release" JSON payload for the given repository.
+pub fn parse_release_json(v: &Value, repo: &str) -> Result<ReleaseInfo, String> {
+    let (repo, tag, page_url) = parse_release_base(v, repo)?;
+    parse_release_assets(v, &repo, tag, page_url)
+}
+
+/// Parse a release for an update check. A release that is not newer than `atual` is ignored
+/// before its assets are inspected, so an older release with old asset names does not fail the check.
+pub fn parse_release_para_versao_json(v: &Value, repo: &str, atual: &str) -> Result<Option<ReleaseInfo>, String> {
+    let (repo, tag, page_url) = parse_release_base(v, repo)?;
+    if !versao_mais_nova(atual, &tag) { return Ok(None); }
+    parse_release_assets(v, &repo, tag, page_url).map(Some)
+}
+
+fn obter_release_json(repo: &str) -> Result<(String, Value), String> {
     let repo = normalizar_repo(repo)?;
     let url = api_url(&repo)?;
     let agent = ureq::AgentBuilder::new()
@@ -290,7 +315,7 @@ pub fn buscar_release(repo: &str) -> Result<ReleaseInfo, String> {
         .build();
     let resp = agent
         .get(&url)
-        .set("User-Agent", "Tele2Drive-update-check")
+        .set("User-Agent", "Mountvia-update-check")
         .set("Accept", "application/vnd.github+json")
         .call()
         .map_err(|e| match e {
@@ -299,7 +324,12 @@ pub fn buscar_release(repo: &str) -> Result<ReleaseInfo, String> {
         })?;
     let txt = resp.into_string().map_err(|_| "invalid JSON".to_string())?;
     let v: Value = serde_json::from_str(&txt).map_err(|_| "invalid JSON".to_string())?;
-    parse_release_json(&v, &repo)
+    Ok((repo, v))
+}
+
+pub fn buscar_release_para_versao(repo: &str, atual: &str) -> Result<Option<ReleaseInfo>, String> {
+    let (repo, v) = obter_release_json(repo)?;
+    parse_release_para_versao_json(&v, &repo, atual)
 }
 
 fn sha256_hex_leitor<R: Read>(mut r: R) -> Result<String, String> {
@@ -378,7 +408,7 @@ pub fn baixar_atualizacao(release: &ReleaseInfo, destino: &Path) -> Result<(), S
             .build();
         let resp = agent
             .get(&release.asset_url)
-            .set("User-Agent", "Tele2Drive-updater")
+            .set("User-Agent", "Mountvia-updater")
             .set("Accept", "application/octet-stream")
             .call()
             .map_err(|e| match e {
@@ -525,7 +555,7 @@ pub fn aplicar_atualizacao(staged: &Path, current: &Path) -> Result<PathBuf, Str
 }
 
 fn bases_de_limpeza(exe_atual: Option<&str>) -> Vec<String> {
-    let mut bases = vec!["Tele2Drive-Public-Portable.exe".to_string()];
+    let mut bases = vec![ASSET_ATUALIZACAO.to_string()];
     if let Some(n) = exe_atual {
         if !n.is_empty() && !bases.iter().any(|b| b == n) {
             bases.push(n.to_string());
@@ -606,7 +636,7 @@ mod tests {
     use serde_json::json;
 
     fn temp_dir(nome: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("t2d-updater-{}-{}-{}", nome, std::process::id(), sufixo_unico()));
+        let d = std::env::temp_dir().join(format!("mountvia-updater-{}-{}-{}", nome, std::process::id(), sufixo_unico()));
         fs::create_dir_all(&d).unwrap();
         d
     }
@@ -626,7 +656,7 @@ mod tests {
 
     #[test]
     fn normaliza_links_de_repositorio() {
-        assert_eq!(normalizar_repo("Artleboss2/Tele2Drive-Rust").unwrap(), "Artleboss2/Tele2Drive-Rust");
+        assert_eq!(normalizar_repo("Artleboss2/Mountvia").unwrap(), "Artleboss2/Mountvia");
         assert_eq!(normalizar_repo("  https://github.com/SomeOne/MyRepo/  ").unwrap(), "SomeOne/MyRepo");
         assert_eq!(normalizar_repo("http://www.github.com/SomeOne/MyRepo.git").unwrap(), "SomeOne/MyRepo");
         assert_eq!(normalizar_repo("github.com/a/b").unwrap(), "a/b");
@@ -668,7 +698,7 @@ mod tests {
         assert!(url_release_valida(&url));
         assert!(url_release_valida_para(repo, &url));
         assert!(url_release_valida_para("outrodono/outroprojeto", &url));
-        assert!(!url_release_valida_para("Artleboss2/Tele2Drive-Rust", &url));
+        assert!(!url_release_valida_para("Artleboss2/Mountvia", &url));
         assert!(!url_release_valida_para(repo, "https://github.com/OutroDono/OutroProjeto/releases/tag/v0.16.0?x=1"));
         assert!(!url_release_valida_para(repo, "http://github.com/OutroDono/OutroProjeto/releases/tag/v0.16.0"));
         assert!(!url_release_valida_para(repo, "https://github.com/OutroDono/OutroProjeto/releases/tag/v0.16.0/x"));
@@ -677,7 +707,7 @@ mod tests {
         assert!(url_download_valida_para(repo, &dl));
         assert!(!url_download_valida_para(repo, &url));
         assert!(!url_download_valida_para(repo, &dl.replace("/releases/download/", "/releases/tag/")));
-        assert!(!url_download_valida_para("Artleboss2/Tele2Drive-Rust", &dl));
+        assert!(!url_download_valida_para("Artleboss2/Mountvia", &dl));
         assert!(!url_download_valida_para(repo, "https://github.com/OutroDono/OutroProjeto/releases/download/v0.16.0/../x"));
         assert!(!url_download_valida_para(repo, &format!("{}/extra", dl)));
         assert!(!url_download_valida_para(repo, &dl.replace("v0.16.0", "v0.16.0&x")));
@@ -685,15 +715,15 @@ mod tests {
 
     #[test]
     fn urls_de_release_continuam_estritas() {
-        assert!(url_release_valida("https://github.com/Artleboss2/Tele2Drive-Rust/releases/tag/v0.16.0"));
-        assert!(url_release_valida("https://github.com/Artleboss2/Tele2Drive-Rust/releases/tag/v1.2.3-rc1"));
-        assert!(!url_release_valida("https://github.com/Artleboss2/Tele2Drive-Rust/releases/tag/v0.16.0&calc"));
-        assert!(!url_release_valida("https://github.com/Artleboss2/Tele2Drive-Rust/releases/tag/v0.16.0?x=1"));
-        assert!(!url_release_valida("https://github.com/Artleboss2/Tele2Drive-Rust/releases/tag/v0.16.0/../../x"));
-        assert!(!url_release_valida("https://github.com/Artleboss2/Tele2Drive-Rust/releases/tag/"));
-        assert!(!url_release_valida("https://evil.test/Artleboss2/Tele2Drive-Rust/releases/tag/v0.16.0"));
-        assert!(!url_release_valida("http://github.com/Artleboss2/Tele2Drive-Rust/releases/tag/v0.16.0"));
-        assert!(!url_release_valida("https://github.com@evil.test/Artleboss2/Tele2Drive-Rust/releases/tag/v0.16.0"));
+        assert!(url_release_valida("https://github.com/Artleboss2/Mountvia/releases/tag/v0.16.0"));
+        assert!(url_release_valida("https://github.com/Artleboss2/Mountvia/releases/tag/v1.2.3-rc1"));
+        assert!(!url_release_valida("https://github.com/Artleboss2/Mountvia/releases/tag/v0.16.0&calc"));
+        assert!(!url_release_valida("https://github.com/Artleboss2/Mountvia/releases/tag/v0.16.0?x=1"));
+        assert!(!url_release_valida("https://github.com/Artleboss2/Mountvia/releases/tag/v0.16.0/../../x"));
+        assert!(!url_release_valida("https://github.com/Artleboss2/Mountvia/releases/tag/"));
+        assert!(!url_release_valida("https://evil.test/Artleboss2/Mountvia/releases/tag/v0.16.0"));
+        assert!(!url_release_valida("http://github.com/Artleboss2/Mountvia/releases/tag/v0.16.0"));
+        assert!(!url_release_valida("https://github.com@evil.test/Artleboss2/Mountvia/releases/tag/v0.16.0"));
     }
 
     #[test]
@@ -750,6 +780,22 @@ mod tests {
     }
 
     #[test]
+    fn release_sem_asset_mountvia_nao_quebra_checagem_da_versao_atual() {
+        let repo = "Dono/Repo";
+        let mut v = release_json(repo);
+        v["assets"] = json!([]);
+        assert_eq!(parse_release_para_versao_json(&v, repo, "0.16.0").unwrap(), None);
+        assert!(parse_release_para_versao_json(&v, repo, "0.15.9").is_err(), "a newer release still needs the Mountvia asset");
+        let mut v = release_json(repo);
+        v["tag_name"] = json!("v0.17.0");
+        v["html_url"] = json!(format!("https://github.com/{}/releases/tag/v0.17.0", repo));
+        v["assets"][1]["browser_download_url"] = json!(format!("https://github.com/{}/releases/download/v0.17.0/{}", repo, ASSET_ATUALIZACAO));
+        let rel = parse_release_para_versao_json(&v, repo, "0.16.0").unwrap().expect("newer release with Mountvia asset");
+        assert_eq!(rel.tag, "v0.17.0");
+        assert_eq!(rel.asset_name, ASSET_ATUALIZACAO);
+    }
+
+    #[test]
     fn verifica_sha256_de_arquivo() {
         let d = temp_dir("sha");
         let f = d.join("abc.bin");
@@ -765,27 +811,27 @@ mod tests {
     #[test]
     fn troca_executavel_e_faz_rollback() {
         let d = temp_dir("swap");
-        let current = d.join("Tele2Drive-Public-Portable.exe");
+        let current = d.join("Mountvia-Public-Portable.exe");
         let staged = d.join("staged.exe");
         fs::write(&current, b"old-version").unwrap();
         fs::write(&staged, b"new-version").unwrap();
         let old = trocar_exe(&staged, &current).unwrap();
         assert_eq!(fs::read(&current).unwrap(), b"new-version");
         assert_eq!(fs::read(&old).unwrap(), b"old-version");
-        assert!(old.file_name().unwrap().to_string_lossy().starts_with("Tele2Drive-Public-Portable.exe.old-"));
+        assert!(old.file_name().unwrap().to_string_lossy().starts_with("Mountvia-Public-Portable.exe.old-"));
         // Cleanup deletes the backup, keeps the current exe and unrelated files.
         fs::write(d.join("unrelated.txt"), b"keep").unwrap();
         fs::write(d.join("outro.exe.old"), b"keep").unwrap();
-        fs::write(d.join("Tele2Drive-Public-Portable.exe.old"), b"old").unwrap();
-        fs::write(d.join("Tele2Drive-Public-Portable.exe.update.tmp-1"), b"tmp").unwrap();
+        fs::write(d.join("Mountvia-Public-Portable.exe.old"), b"old").unwrap();
+        fs::write(d.join("Mountvia-Public-Portable.exe.update.tmp-1"), b"tmp").unwrap();
         let n = cleanup_old_versions(&d);
         assert_eq!(n, 3);
         assert!(current.exists());
         assert!(!old.exists());
         assert!(d.join("unrelated.txt").exists());
         assert!(d.join("outro.exe.old").exists());
-        assert!(!d.join("Tele2Drive-Public-Portable.exe.old").exists());
-        assert!(!d.join("Tele2Drive-Public-Portable.exe.update.tmp-1").exists());
+        assert!(!d.join("Mountvia-Public-Portable.exe.old").exists());
+        assert!(!d.join("Mountvia-Public-Portable.exe.update.tmp-1").exists());
 
         // Failed publish must restore the old executable and remove staged temps.
         fs::write(&current, b"old-version-2").unwrap();
