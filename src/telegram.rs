@@ -27,15 +27,15 @@ use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-pub const CHANNEL_TITLE: &str = "Tele2Drive";
-pub const CHANNEL_MARK: &str = "#teledisco-v1";
-pub const INDEX_FILE_NAME: &str = "teledisco-indice.json";
+pub const CHANNEL_TITLE: &str = "Mountvia";
+pub const CHANNEL_MARK: &str = "#mountvia-v1";
+pub const INDEX_FILE_NAME: &str = "mountvia-indice.json";
 pub const UP_PARTE: usize = 512 * 1024;
 pub const UP_GRANDE: usize = 10 * 1024 * 1024;
 pub const CHUNK: u64 = 1024 * 1024;
 
 // ---------- Session persisted next to config.json (DPAPI-encrypted blob) ----------
-const SESSION_MAGIC: &[u8] = b"T2D-SESSION-DPAPI-V1\n";
+const SESSION_MAGIC: &[u8] = b"MOUNTVIA-SESSION-DPAPI-V1\n";
 
 #[derive(Serialize, Deserialize, Clone)]
 struct SessFile {
@@ -65,20 +65,28 @@ pub struct FileSession {
     write_lock: Mutex<()>,
 }
 
+fn sessao_payload(raw: &[u8]) -> Option<&[u8]> {
+    if let Some(enc) = raw.strip_prefix(SESSION_MAGIC) { return Some(enc); }
+    // Sessions written under an earlier product header use the same DPAPI layout.
+    let nl = raw.iter().position(|b| *b == b'\n')?;
+    if nl > 0 && raw[..nl].ends_with(b"-SESSION-DPAPI-V1") { return Some(&raw[nl + 1..]); }
+    None
+}
+
 fn ler_sessao_criptografada(raw: &[u8]) -> Option<SessFile> {
-    let enc = raw.strip_prefix(SESSION_MAGIC)?;
+    let enc = sessao_payload(raw)?;
     let plain = crate::config::dpapi_unprotect(enc).ok()?;
     serde_json::from_slice::<SessFile>(&plain).ok()
 }
 
 fn sessao_criptografada_valida(raw: &[u8]) -> bool {
-    raw.starts_with(SESSION_MAGIC) && ler_sessao_criptografada(raw).is_some()
+    sessao_payload(raw).is_some() && ler_sessao_criptografada(raw).is_some()
 }
 
 /// Reads a session file. The boolean is true for legacy plaintext JSON (migrated by `load`).
 fn ler_sessao(path: &std::path::Path) -> Option<(SessFile, bool)> {
     let raw = std::fs::read(path).ok()?;
-    if raw.starts_with(SESSION_MAGIC) {
+    if sessao_payload(&raw).is_some() {
         return ler_sessao_criptografada(&raw).map(|sf| (sf, false));
     }
     // Plain JSON from older versions: accept it only so `FileSession::load` can encrypt it.
@@ -553,7 +561,8 @@ async fn about_por_info(tg: &TgClient, info: &ChannelInfo) -> Option<String> {
 }
 
 /// Searches ALL dialogs (paginated, no 500-entry cap) for a channel created by this account whose
-/// description carries the Tele2Drive marker. The title is not used so a renamed channel is found;
+/// description carries the Mountvia storage marker.
+/// The title is not used so a renamed channel is found;
 /// the saved channel id is checked first. Returns Ok(None) when no marked channel exists.
 async fn procurar_canal_marcado(tg: &TgClient, alvo_id: Option<i64>) -> Result<Option<ChannelInfo>, String> {
     let mut it = tg.client.iter_dialogs();
@@ -590,18 +599,14 @@ pub async fn ensure_channel(tg: &TgClient, saved: Option<(String, String, String
     let tinha_salvo = saved.is_some();
     let saved_id = saved.as_ref().and_then(|(id, _, _)| id.parse::<i64>().ok());
 
-    // 1. Validate the saved channel directly by id (title may have been changed by the user).
+    // 1. Validate the saved channel directly by id (title and description may have been changed).
     if let Some((id, hash, title)) = saved.clone() {
         let info = ChannelInfo { id, hash, title, created: false };
         if let Ok(ic) = input_channel(&info) {
             let alcancavel = tg.client.invoke(&tl::functions::channels::GetChannels { id: vec![ic] }).await.is_ok();
             if alcancavel {
-                if let Some(about) = about_por_info(tg, &info).await {
-                    if about.contains(CHANNEL_MARK) {
-                        cache_channel(tg, &info).await;
-                        return Ok(info);
-                    }
-                }
+                cache_channel(tg, &info).await;
+                return Ok(info);
             }
         }
     }
@@ -618,7 +623,7 @@ pub async fn ensure_channel(tg: &TgClient, saved: Option<(String, String, String
         }
         DecisaoCanal::ErroSalvoAusente => {
             return Err(format!(
-                "The saved storage channel (id {}) was not found with the Tele2Drive marker in this Telegram account. Check that you signed in to the right account and that the channel still exists; Tele2Drive did not create a new channel automatically.",
+                "The saved storage channel (id {}) was not found with the Mountvia storage marker in this Telegram account. Check that you signed in to the right account and that the channel still exists; Mountvia did not create a new channel automatically.",
                 saved.as_ref().map(|(id, _, _)| id.as_str()).unwrap_or("?")
             ));
         }
@@ -629,7 +634,7 @@ pub async fn ensure_channel(tg: &TgClient, saved: Option<(String, String, String
     let res = tg.client.invoke(&tl::functions::channels::CreateChannel {
         broadcast: true, megagroup: false, for_import: false, forum: false,
         title: CHANNEL_TITLE.to_string(),
-        about: format!("Tele2Drive storage. Do not delete the messages here. {}", CHANNEL_MARK),
+        about: format!("Mountvia storage. Do not delete the messages here. {}", CHANNEL_MARK),
         geo_point: None, address: None, ttl_period: None,
     }).await.map_err(|e| traduz(&e.to_string()))?;
     let chats = match &res {
@@ -731,7 +736,7 @@ async fn exportar_convite(dono: &TgClient, info: &ChannelInfo) -> Result<String,
         peer: tl::enums::InputPeer::Channel(tl::types::InputPeerChannel { channel_id, access_hash }),
         expire_date: Some(expire_date),
         usage_limit,
-        title: Some("Tele2Drive helper".into()),
+        title: Some("Mountvia helper".into()),
         subscription_pricing: None,
     }).await.map_err(|e| traduz(&e.to_string()))?;
     match r {
@@ -867,7 +872,7 @@ pub async fn garantir_membro_admin(dono: &TgClient, info: &ChannelInfo, worker: 
         };
         dono.client.set_admin_rights(dono_peer, user_ref)
             .post_messages(true)
-            .rank("Tele2Drive")
+            .rank("Mountvia")
             .await
             .map_err(|e| traduz(&e.to_string()))?;
     }
@@ -998,7 +1003,7 @@ pub async fn criar_bot(dono: &TgClient, nome: &str, resetar_conversa: bool) -> R
     let mut username = String::new();
     let mut token = String::new();
     for _ in 0..6 {
-        let u = format!("t2d_{}_bot", rand_hex(4));
+        let u = format!("mountvia_{}_bot", rand_hex(4));
         let resp = bf_dizer(dono, bf, &u, 25).await?;
         if let Some(t) = token_do_bot(&resp) {
             token = t;
@@ -1066,7 +1071,7 @@ pub async fn admin_bot(dono: &TgClient, info: &ChannelInfo, user_id: i64, access
     };
     dono.client.set_admin_rights(dono_peer, user_ref)
         .post_messages(true)
-        .rank("Tele2Drive")
+        .rank("Mountvia")
         .await
         .map_err(|e| traduz(&e.to_string()))?;
     Ok(())
@@ -1150,7 +1155,7 @@ pub async fn esperar_hash_do_canal(rx: &mut mpsc::Receiver<UpdatesLike>, channel
 /// channel, then deletes it. Returns false when the message could not be deleted.
 pub async fn cutucar_canal(dono: &TgClient, info: &ChannelInfo) -> Result<bool, String> {
     let peer = peer_do_channel(info)?;
-    let msg = dono.client.send_message(peer, InputMessage::new().text("Tele2Drive helper setup")).await.map_err(|e| traduz(&e.to_string()))?;
+    let msg = dono.client.send_message(peer, InputMessage::new().text("Mountvia helper setup")).await.map_err(|e| traduz(&e.to_string()))?;
     let id = msg.id();
     tokio::time::sleep(std::time::Duration::from_millis(1200)).await;
     for tentativa in 0..3 {
@@ -1528,7 +1533,7 @@ pub async fn baixar_mensagem(tg: &TgClient, peer: &PeerRef, msg_id: i32) -> Resu
 // ---------- Index backup inside the channel ----------
 // Index snapshots are a small authenticated envelope. Telegram only accepts posts made by the
 // signed-in main account with the exact v2 caption; helper bots and ordinary drive files named
-// `teledisco-indice.json` are rejected. Version 1 backups from older builds are read only when
+// `mountvia-indice.json` are rejected. Version 1 backups are read only when
 // posted by the main account with the old exact caption, then replaced by a v2 snapshot.
 const INDEX_ENVELOPE_VERSION: u32 = 2;
 pub const INDEX_MAX_BYTES: usize = 16 * 1024 * 1024;
@@ -1598,7 +1603,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
 /// basic shape check for F-02; stricter schema repair lives in the index layer.
 fn validar_payload_indice(payload: &Value) -> Result<i64, String> {
     let obj = payload.as_object().ok_or("index payload is not a JSON object")?;
-    if obj.get("app").and_then(|v| v.as_str()) != Some("xerife-teledisco") {
+    if obj.get("app").and_then(|v| v.as_str()) != Some("mountvia") {
         return Err("index payload has an unexpected application id".into());
     }
     let rev = obj.get("rev").and_then(|v| v.as_i64()).ok_or("index payload has no revision")?;
@@ -1625,7 +1630,7 @@ fn b64_decode(s: &str) -> Result<Vec<u8>, String> {
 }
 
 fn aad_snapshot(rev: i64, payload_len: usize) -> Vec<u8> {
-    format!("teledisco-index|v2|{}|{}", rev, payload_len).into_bytes()
+    format!("mountvia-index|v2|{}|{}", rev, payload_len).into_bytes()
 }
 
 /// Minimal validation of the cleartext vault header carried by an encrypted snapshot.
@@ -1664,9 +1669,9 @@ pub fn criar_snapshot_indice(payload: &Value, chave: Option<&[u8; 32]>) -> Resul
         let ct_sha = sha256_hex(&ct);
         let ct_len = ct.len();
         serde_json::json!({
-            "kind": "teledisco-index",
+            "kind": "mountvia-index",
             "version": INDEX_ENVELOPE_VERSION,
-            "app": "xerife-teledisco",
+            "app": "mountvia",
             "rev": rev,
             "savedAt": now_ms(),
             "payloadSha256": payload_sha,
@@ -1682,9 +1687,9 @@ pub fn criar_snapshot_indice(payload: &Value, chave: Option<&[u8; 32]>) -> Resul
         })
     } else {
         serde_json::json!({
-            "kind": "teledisco-index",
+            "kind": "mountvia-index",
             "version": INDEX_ENVELOPE_VERSION,
-            "app": "xerife-teledisco",
+            "app": "mountvia",
             "rev": rev,
             "savedAt": now_ms(),
             "payloadSha256": payload_sha,
@@ -1817,13 +1822,13 @@ fn decodificar_snapshot_chave(
         }
         FormatoSnapshot::Novo { rev } => {
             let obj = v.as_object().ok_or_else(|| ErroSnapshot::Erro("index envelope is not a JSON object".into()))?;
-            if obj.get("kind").and_then(|x| x.as_str()) != Some("teledisco-index") {
+            if obj.get("kind").and_then(|x| x.as_str()) != Some("mountvia-index") {
                 return Err(ErroSnapshot::Erro("index envelope kind is wrong".into()));
             }
             if obj.get("version").and_then(|x| x.as_u64()) != Some(INDEX_ENVELOPE_VERSION as u64) {
                 return Err(ErroSnapshot::Erro("unsupported index envelope version".into()));
             }
-            if obj.get("app").and_then(|x| x.as_str()) != Some("xerife-teledisco") {
+            if obj.get("app").and_then(|x| x.as_str()) != Some("mountvia") {
                 return Err(ErroSnapshot::Erro("index envelope application id is wrong".into()));
             }
             if obj.get("rev").and_then(|x| x.as_i64()) != Some(rev) {
@@ -2099,7 +2104,7 @@ mod pool_link_tests {
     use std::path::{Path, PathBuf};
 
     fn temp_dir() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("t2d-sess-test-{}", crate::util::rand_hex(6)));
+        let dir = std::env::temp_dir().join(format!("mountvia-sess-test-{}", crate::util::rand_hex(6)));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -2155,7 +2160,7 @@ mod pool_link_tests {
         assert_eq!(invite_hash("https://t.me/+AbCdEf_123"), Some("AbCdEf_123".into()));
         assert_eq!(invite_hash("https://t.me/joinchat/AbCdEf-123/"), Some("AbCdEf-123".into()));
         assert_eq!(invite_hash("+AbCdEf123"), Some("AbCdEf123".into()));
-        assert_eq!(invite_hash("https://t.me/tele2drive"), None);
+        assert_eq!(invite_hash("https://t.me/mountvia"), None);
         assert_eq!(invite_hash(""), None);
     }
 
@@ -2274,7 +2279,7 @@ mod index_snapshot_tests {
 
     fn sample_index(rev: i64) -> Value {
         json!({
-            "app": "xerife-teledisco", "version": 1, "rev": rev, "savedAt": 12345,
+            "app": "mountvia", "version": 1, "rev": rev, "savedAt": 12345,
             "nodes": [
                 { "path": "/", "type": "dir" },
                 { "path": "/docs", "type": "dir" },
@@ -2320,8 +2325,8 @@ mod index_snapshot_tests {
         assert!(validar_cabecalho_index(OWNER, Some(OWNER + 1), Some(INDEX_FILE_NAME), &cap, len).is_err());
         // Anonymous/channel sender without the main user id.
         assert!(validar_cabecalho_index(OWNER, None, Some(INDEX_FILE_NAME), &cap, len).is_err());
-        // A real drive file named teledisco-indice.json has the drive caption, not the backup marker.
-        assert!(validar_cabecalho_index(OWNER, Some(OWNER), Some(INDEX_FILE_NAME), "📁 /teledisco-indice.json", len).is_err());
+        // A real drive file named like the index has the drive caption, not the backup marker.
+        assert!(validar_cabecalho_index(OWNER, Some(OWNER), Some(INDEX_FILE_NAME), &format!("📁 /{}", INDEX_FILE_NAME), len).is_err());
         // Wrong file name and oversized declaration.
         assert!(validar_cabecalho_index(OWNER, Some(OWNER), Some("notes.json"), &cap, len).is_err());
         assert!(validar_cabecalho_index(OWNER, Some(OWNER), Some(INDEX_FILE_NAME), &cap, Some(INDEX_MAX_BYTES + 1)).is_err());
@@ -2361,7 +2366,7 @@ mod index_snapshot_tests {
         let candidatos = vec![
             candidate(100, Some(OWNER), &v2_caption(3), INDEX_FILE_NAME, Some(older_snap.len())),
             candidate(200, Some(OWNER + 1), &v2_caption(99), INDEX_FILE_NAME, Some(50)),
-            candidate(201, Some(OWNER), "📁 /teledisco-indice.json", INDEX_FILE_NAME, Some(50)),
+            candidate(201, Some(OWNER), &format!("📁 /{}", INDEX_FILE_NAME), INDEX_FILE_NAME, Some(50)),
             candidate(202, Some(OWNER), &v2_caption(50), INDEX_FILE_NAME, Some(tampered_bytes.len())),
             candidate(203, Some(OWNER), &v2_caption(5), "notes.txt", Some(50)),
         ];
