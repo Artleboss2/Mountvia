@@ -5,8 +5,8 @@
 <h1 align="center">Tele2Drive-Rust</h1>
 
 <p align="center">
-  <b>Turn Telegram into an unlimited drive on Windows.</b><br>
-  A native Rust edition: one WebView2 window, one exe, and the same clean drive in File Explorer.
+  <b>Turn Telegram into a drive letter on Windows.</b><br>
+  A native Rust edition: one WebView2 window, one exe, and a clean drive in File Explorer.
 </p>
 
 <p align="center">
@@ -36,9 +36,9 @@ appears in File Explorer, just like a USB stick: you copy, open, rename and dele
 Behind the scenes each file becomes a message in a private channel named **Tele2Drive**, created
 automatically in your own account.
 
-Telegram does not limit how much you store in total, only the size of a single file (2 GB).
-Tele2Drive-Rust splits larger files into parts automatically, so from your side it is storage
-with no total quota and no file-size limit.
+Telegram does not limit how much you store in total, only the size of a single message/file
+(2 GB). Tele2Drive-Rust splits larger files into parts automatically, so large files work without
+action from you. Telegram is not a backup service: keep another copy of important files.
 
 The Rust edition replaces Electron with a native window (tao + wry/WebView2) and a Rust core. The
 download is a single small exe instead of a bundled browser and Node runtime, and it uses much
@@ -61,8 +61,8 @@ Requirements:
 - A Telegram account.
 - The Microsoft Edge WebView2 Runtime (included with Windows 11; free from Microsoft for Windows 10).
   Without it the window cannot open.
-- WinFsp and rclone for mounting the drive. Both are included in the zip. Without WinFsp the app
-  can fall back to the native Windows `net use` mode, limited to 50 MB files.
+- WinFsp and rclone are required to mount the drive. Both are included in the zip. Without either
+  one the app shows a clear error with the missing component and cannot mount the drive.
 
 If Windows shows "Windows protected your PC", click **More info › Run anyway**. The program has no
 paid code-signing certificate yet.
@@ -213,6 +213,23 @@ Enable the local secret scan once per clone:
 ```bash
 git config core.hooksPath .githooks
 ```
+
+## Publishing a release
+
+The local repository is ready, but the download links above and the default update source use
+`Artleboss2/Tele2Drive-Rust`. They work only after that GitHub repository exists and has a release
+with the exact asset names.
+
+```bash
+git remote add origin git@github.com:Artleboss2/Tele2Drive-Rust.git
+git push -u origin main
+powershell -ExecutionPolicy Bypass -File scripts\package-release.ps1
+gh release create v0.16.0 dist/Tele2Drive-Public-Portable.exe dist/Tele2Drive-Rust-Public.zip dist/SHA256SUMS.txt --title "v0.16.0" --notes "Tele2Drive-Rust 0.16.0 (beta)"
+```
+
+The updater expects `Tele2Drive-Public-Portable.exe` in the latest release and checks its SHA-256
+digest from GitHub. If you use a different owner or repository name, change `REPO_PADRAO` in
+`src/updater.rs` (and the tests that use it) and the download links in this README.
 
 ## Project structure
 
