@@ -31,7 +31,7 @@ pub fn clean_drive_name(name: &str) -> String {
         .filter(|c| !c.is_control() && !matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|'))
         .collect();
     out = out.trim().chars().take(32).collect::<String>().trim().to_string();
-    if out.is_empty() { "Tele2Drive".to_string() } else { out }
+    if out.is_empty() { "Mountvia".to_string() } else { out }
 }
 
 pub struct CleanCount { pub apagados: u32, pub bytes: u64, pub mantidas: u32, pub incertas: u32 }
@@ -178,7 +178,7 @@ impl Mounter {
         };
         if let Some(p) = rc_port {
             use base64::Engine;
-            let auth = format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("tele2drive:{}", rc_pass)));
+            let auth = format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("mountvia:{}", rc_pass)));
             *self.rc.lock().unwrap_or_else(|e| e.into_inner()) = Some(RcInfo { url: format!("http://127.0.0.1:{}", p), auth });
         } else {
             *self.rc.lock().unwrap_or_else(|e| e.into_inner()) = None;
@@ -344,7 +344,7 @@ fn planejar_rclone(letter: char, port: u16, token: &str, label: &str, cache_gb: 
         "--vfs-read-chunk-size=16M".into(), "--vfs-read-chunk-size-limit=256M".into(), "--buffer-size=1M".into(),
         "--dir-cache-time=10s".into(), "--poll-interval=0".into(), "--timeout=2h".into(), "--contimeout=30s".into(),
         "--low-level-retries=20".into(), "--transfers=2".into(), format!("--cache-dir={}", cache_dir.display()),
-        format!("--volname={}", label), "-o".into(), "FileSystemName=Tele2Drive".into(), "--log-level=NOTICE".into(),
+        format!("--volname={}", label), "-o".into(), "FileSystemName=Mountvia".into(), "--log-level=NOTICE".into(),
         "--no-checksum".into(), format!("--config={}", empty_conf.display()),
     ];
     if let Some(p) = rc_port {
@@ -356,7 +356,7 @@ fn planejar_rclone(letter: char, port: u16, token: &str, label: &str, cache_gb: 
     let mut env: Vec<(&'static str, String)> = vec![("RCLONE_WEBDAV_BEARER_TOKEN", token.to_string())];
     if rc_port.is_some() {
         if let Some(pass) = rc_pass {
-            env.push(("RCLONE_RC_USER", "tele2drive".into()));
+            env.push(("RCLONE_RC_USER", "mountvia".into()));
             env.push(("RCLONE_RC_PASS", pass.to_string()));
         }
     }
@@ -398,13 +398,13 @@ fn drenar_e_sair(rc: &RcInfo, espera: Duration) -> (bool, bool) {
 
 // ---------- Start with Windows (per-user Run key, like src/autostart.js) ----------
 pub fn autostart_command() -> String {
-    let exe = std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|_| "tele2drive.exe".into());
+    let exe = std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|_| "mountvia.exe".into());
     // The Rust edition has no tray/hidden mode yet: start normally so Windows autostart is honest.
     format!("\"{}\"", exe)
 }
 
 pub fn autostart_get() -> bool {
-    let out = comando("reg").args(["query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "/v", "Tele2Drive"]).output();
+    let out = comando("reg").args(["query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "/v", "Mountvia"]).output();
     match out {
         Ok(o) if o.status.success() => {
             let txt = String::from_utf8_lossy(&o.stdout);
@@ -417,10 +417,10 @@ pub fn autostart_get() -> bool {
 pub fn autostart_set(enabled: bool) -> bool {
     let key = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
     if enabled {
-        let _ = comando("reg").args(["add", key, "/v", "Tele2Drive", "/t", "REG_SZ", "/d", &autostart_command(), "/f"]).output();
+        let _ = comando("reg").args(["add", key, "/v", "Mountvia", "/t", "REG_SZ", "/d", &autostart_command(), "/f"]).output();
         autostart_get()
     } else {
-        let _ = comando("reg").args(["delete", key, "/v", "Tele2Drive", "/f"]).output();
+        let _ = comando("reg").args(["delete", key, "/v", "Mountvia", "/f"]).output();
         !autostart_get()
     }
 }
@@ -437,7 +437,7 @@ mod tests {
         let tmp = Path::new("C:\\tmp");
         let cache = Path::new("C:\\cache");
         let conf = Path::new("C:\\cache\\empty.conf");
-        let p = planejar_rclone('T', 12345, "secret-token", "Tele2Drive", 10, false, Some(4321), Some("secret-pass"), tmp, cache, conf);
+        let p = planejar_rclone('T', 12345, "secret-token", "Mountvia", 10, false, Some(4321), Some("secret-pass"), tmp, cache, conf);
         assert!(p.args.iter().any(|a| a == "--vfs-cache-mode=writes"));
         assert!(p.args.iter().any(|a| a == "--rc"));
         assert!(p.args.iter().all(|a| !a.contains("secret-token") && !a.contains("secret-pass")));
@@ -445,7 +445,7 @@ mod tests {
         let env = |k: &str| p.env.iter().find(|(name, _)| *name == k).map(|(_, v)| v.as_str());
         assert_eq!(env("RCLONE_WEBDAV_BEARER_TOKEN"), Some("secret-token"));
         assert_eq!(env("RCLONE_RC_PASS"), Some("secret-pass"));
-        assert_eq!(env("RCLONE_RC_USER"), Some("tele2drive"));
+        assert_eq!(env("RCLONE_RC_USER"), Some("mountvia"));
         let full = planejar_rclone('T', 1, "tok", "x", 0, true, None, None, tmp, cache, conf);
         assert!(full.args.iter().any(|a| a == "--vfs-cache-mode=full"));
         assert!(full.args.iter().any(|a| a == "--vfs-cache-max-size=10G"));
@@ -513,7 +513,7 @@ mod tests {
 
     #[tokio::test]
     async fn mount_fails_with_clear_requirement_instead_of_net_use() {
-        let dir = std::env::temp_dir().join(format!("t2d-mount-test-{}", rand_hex(6)));
+        let dir = std::env::temp_dir().join(format!("mountvia-mount-test-{}", rand_hex(6)));
         let _ = fs::create_dir_all(&dir);
         let m = Mounter::new(dir.join("missing-rclone.exe"), dir.clone(), Box::new(|_| {}));
         let err = m.mount('Z', 1, "token", "x", 1, false).await.unwrap_err();
