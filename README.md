@@ -1,26 +1,19 @@
 <p align="center">
-  <img src="assets/icon.png" width="128" alt="Tele2Drive-Rust icon">
+  <img src="assets/icon.png" width="128" alt="Mountvia icon">
 </p>
 
-<h1 align="center">Tele2Drive-Rust</h1>
+<h1 align="center">Mountvia</h1>
 
 <p align="center">
   <b>Turn Telegram into a drive letter on Windows.</b><br>
-  A native Rust edition: one WebView2 window, one exe, and a clean drive in File Explorer.
+  A native Rust app: one WebView2 window, one exe, and a drive in File Explorer.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.16.0%20beta-2AABEE?style=for-the-badge" alt="Version 0.16.0 beta">
+  <img src="https://img.shields.io/badge/version-1.0.0-2AABEE?style=for-the-badge" alt="Version 1.0">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-2B2B2B?style=for-the-badge&logo=windows" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/built%20with-Rust-orange?style=for-the-badge&logo=rust" alt="Built with Rust">
 </p>
-
-> [!IMPORTANT]
-> **Unofficial community edition.** Tele2Drive-Rust is based on the English
-> [Tele2Drive](https://github.com/dimzfrantic/Tele2Drive) fork by **dimzfrantic**, which is a
-> modified copy of [Xerife TeleDisco](https://github.com/XerifeTech-code/xerife-teledisco) by
-> **Xerife Tech**. All credit for the original program and the English fork goes to them. This
-> project is not affiliated with Xerife Tech, dimzfrantic or Telegram.
 
 > [!WARNING]
 > **Beta: test it with files you can afford to lose.** The program may still have bugs nobody has
@@ -31,29 +24,52 @@
 
 ## What it is
 
-Tele2Drive-Rust mounts Telegram as a **disk drive** on Windows. After signing in, a drive letter
-appears in File Explorer, just like a USB stick: you copy, open, rename and delete files normally.
-Behind the scenes each file becomes a message in a private channel named **Tele2Drive**, created
-automatically in your own account.
+Mountvia mounts Telegram as a **disk drive** on Windows. After signing in, the drive appears in
+File Explorer, just like a USB stick: you copy, open, rename and delete files normally. The default
+drive letter is **M:**. Behind the scenes each file becomes a message in a private channel named
+**Mountvia**, created automatically in your own Telegram account.
 
 Telegram does not limit how much you store in total, only the size of a single message/file
-(2 GB). Tele2Drive-Rust splits larger files into parts automatically, so large files work without
-action from you. Telegram is not a backup service: keep another copy of important files.
+(2 GB). Mountvia splits larger files into parts automatically, so large files work without action
+from you. Telegram is not a backup service: keep another copy of important files.
 
-The Rust edition replaces Electron with a native window (tao + wry/WebView2) and a Rust core. The
-download is a single small exe instead of a bundled browser and Node runtime, and it uses much
-less memory. It reuses the same UI as Tele2Drive and the same `Tele2Drive-dados` folder format.
+## Sign in
 
-## Download
+The login screen opens directly on **QR Code** and **Phone number**, with two-step verification
+support. You do not need to enter an app key first when this copy includes one (see below). If no
+app key is present, the login screen still opens on QR Code / Phone; Mountvia asks for the key only
+when you try to connect, or when you click **Enter app key**.
+
+### Telegram app key (api_id / api_hash)
+
+Telegram requires every client program to have its own API credentials. There are three ways to
+give Mountvia a key:
+
+1. **Built into this copy:** `chave-api.dat` next to the exe. This is how a local personal package
+   works: the app signs in with phone or QR without asking for the app key. The file is
+   gitignored; **never share or publish a copy that contains your key**.
+2. **Environment variables:** `MOUNTVIA_API_ID` and `MOUNTVIA_API_HASH`.
+3. **Options › Telegram app key:** enter your own key (stored in `config.json`; `api_hash` is
+   encrypted with Windows DPAPI). You can create a free key at
+   [my.telegram.org](https://my.telegram.org) → *API development tools*.
+
+`scripts/package-release.ps1` builds the keyless public package from source. When a local
+`chave-api.dat` exists in the repository root, it also builds a separate local Personal package
+(`dist/Mountvia-Personal/` and `dist/Mountvia-Personal.zip`) with the key next to its exe. The
+public package and release assets never include `chave-api.dat`; do not publish the Personal
+package.
+
+## Download and packages
 
 | File | What it is |
 |---|---|
-| [**Tele2Drive-Rust-Public.zip**](../../releases/latest/download/Tele2Drive-Rust-Public.zip) | Public build, recommended: `Tele2Drive-Public-Portable.exe` with `vendor\` (`rclone.exe`, `winfsp.msi`). Extract the folder and run the exe |
-| [**Tele2Drive-Public-Portable.exe**](../../releases/latest/download/Tele2Drive-Public-Portable.exe) | The exe alone. Put `vendor\rclone.exe` and `vendor\winfsp.msi` next to it or in a `vendor` folder beside the exe |
+| [**Mountvia-Public.zip**](../../releases/latest/download/Mountvia-Public.zip) | Public portable package, **no app key**: `Mountvia-Public-Portable.exe` with `vendor\` (`rclone.exe`, `winfsp.msi`), `README.md`, `LICENSE` and `LICENCA.txt`. Login starts on QR Code / Phone; enter your own free app key when Mountvia asks for it |
+| [**Mountvia-Public-Portable.exe**](../../releases/latest/download/Mountvia-Public-Portable.exe) | The public exe alone (no app key). Put `vendor\rclone.exe` and `vendor\winfsp.msi` next to it or in a `vendor` folder beside the exe |
 
-Both builds ship **without a Telegram app key**: on first run you paste your own `api_id` and
-`api_hash` from [my.telegram.org](https://my.telegram.org) (*API development tools*). See
-[Telegram app key](#telegram-app-key-api_id--api_hash) below.
+If you have your own `chave-api.dat`, `scripts/package-release.ps1` also creates a local
+**Personal** package in `dist\Mountvia-Personal\Mountvia-Personal-Portable.exe` (and
+`dist\Mountvia-Personal.zip`). That copy signs in with QR Code or phone without asking for the
+app key. Keep it private: anyone with the file can use your app key.
 
 Requirements:
 
@@ -67,102 +83,79 @@ Requirements:
 If Windows shows "Windows protected your PC", click **More info › Run anyway**. The program has no
 paid code-signing certificate yet.
 
-## Features
+## Features and customization
 
-- **Easy sign-in:** QR code (default) or phone number, with two-step verification support.
+- **Easy sign-in:** QR code (default) or phone number, straight from the login screen, with
+  two-step verification support. If the copy has a built-in app key, the key is never asked first.
 - **Saved login:** signs in by itself on start and after a reboot; without internet it keeps
   retrying instead of losing the session.
-- **Drive in File Explorer:** drive letter of your choice, mounted with rclone + WinFsp.
-- **Direct upload, no filling up C:** files copied to the drive go straight to Telegram with no
-  temporary copy and no disk cache. It can be slower, but it uses no local space. If you prefer
-  the fast copy, turn on **Options › Cache on disk** and pick the cache size and folder.
-- **Optional encryption:** enable it in Options and every file is encrypted on your PC with
-  AES-256-GCM before it goes to Telegram. Only you can open it, through Tele2Drive, with your
-  account and your password. Files encrypted by older versions (AES-256-CTR) still open. Off by
-  default.
-- **Custom drive name:** choose the name File Explorer shows for the drive.
-- **Theme customization:** pick a preset accent color or a custom color under
-  **Options › Appearance**. Buttons, highlights, the window icon, taskbar icon and title-bar icon
-  change to match it, with a live preview before you save.
+- **Drive in File Explorer:** default letter **M:**, or any free letter from the **Letter** selector.
+  Mounts automatically with rclone + WinFsp.
+- **Drive name:** choose the name File Explorer shows for the drive under **Options**.
+- **Appearance:** pick one of eight accent colors or a custom color. Buttons, highlights, the
+  window icon, taskbar icon and title-bar icon follow it, with a live preview before saving.
+- **Direct upload, no filling up C::** files copied to the drive go straight to Telegram with no
+  temporary copy and no disk cache. For the fast copy (and direct editing of files), turn on
+  **Options › With disk cache**, then choose the maximum cache size (1–500 GB) and the cache
+  folder, including another drive.
 - **Humanized sending (on by default):** upload parts and file messages get small random pauses
-  and respect Telegram's flood waits. Large copies take longer, but the account and app key stay
-  safer. Choose Cautious, Balanced or Fast in **Options**.
+  and respect Telegram's flood waits. Choose Cautious, Balanced or Fast under **Options**.
+- **Read cache (icons and thumbnails):** off or 256 MB up to 10 GB; clear it at any time.
+- **Icons and thumbnails:** preload them for the whole drive in the background. Windows keeps them
+  so folders open ready, even after a restart.
+- **Optional encryption:** enable it in Options and every uploaded file is encrypted on your PC
+  with AES-256-GCM before it goes to Telegram. Only you can open it, through Mountvia, with your
+  account and your password. Files encrypted with the older AES-256-CTR format still open. Off by
+  default.
 - **Multiple accounts (optional):** connect up to 20 Telegram accounts in total (the main account
-  counts as one). Tele2Drive adds every extra account to your private channel and shares uploads
-  between them. Large files can be sent as part messages by different accounts. During a pool
-  upload a temporary copy stays in the cache folder and is deleted when the upload ends.
+  counts as one). Mountvia adds every extra account to your private channel and shares uploads
+  between them. Large files can be sent as part messages by different accounts.
 - **Helper accounts without a phone number:** create Telegram bots with @BotFather from the app,
   or add existing helper bots, and use them like extra upload accounts. @BotFather usually allows
   only 5 new bots in 24 hours.
 - **Sync schedule:** every 5 minutes up to once a day, or daily at a time you choose.
-- **Files of any size:** split into parts without you noticing.
-- **Move, rename and copy without re-uploading:** only the index changes.
 - **Import what is already in Telegram:** import files from Saved Messages, groups and channels by
   reference. Imported files use no extra Telegram space. They stay in the drive only while the
-  original message remains in its chat.
-- **Several computers:** sign in with the same account on another PC and changes are merged.
-- **Read cache:** stores only the start of each file for fast icons and thumbnails, with a size
-  limit you choose.
-- **Closing the window:** closing the app unmounts the drive and stops background uploads and sync.
-- **Configurable update source and one-click update:** in **Options › Updates** enter a GitHub
-  repository link, or use the default `Artleboss2/Tele2Drive-Rust`. **Download** fetches
-  `Tele2Drive-Public-Portable.exe` from the latest release, verifies its SHA-256 digest from the
-  GitHub API, replaces the running exe, restarts it and removes old version files.
-- **Log file:** `registro.log` in the data folder, for troubleshooting.
+  original message remains in Telegram.
+- **Folders = private channels** (see Sync): folders and private channels stay in step, including
+  renames.
+- **Files of any size:** split into parts without you noticing.
+- **Move, rename and copy without re-uploading:** only the index changes.
+- **Several computers:** sign in with the same account on another PC and the drive looks the same;
+  changes are merged instead of one PC overwriting the other.
+- **Update notice and updater:** choose the GitHub repository under **Options › Updates**, check for
+  updates, download and install a newer verified exe in place. Nothing installs without asking.
+- **Account and data:** save the index to Telegram, open the data folder, and sign out from
+  **Options › Account and data**.
 
 ## How it works
 
 ```
-Windows Explorer ──► T: (WinFsp + rclone; direct upload or disk cache)
+Windows Explorer ──► M: (WinFsp + rclone)
                           │ WebDAV on 127.0.0.1 (random port + token)
                           ▼
-                 built-in Rust WebDAV server (src/webdav.rs)
+                 built-in server (src/webdav.rs)
                    │ index: folders/files → messages (src/index.rs)
                    ▼
-                 Telegram — private channel "Tele2Drive" (grammers, MTProto)
+                 Telegram — private channel "Mountvia" (src/telegram.rs, grammers/MTProto)
 ```
 
 - Every file becomes a document message in the private channel; files above the part limit are
-  split into parts of 1800 MiB (about 1.8 GB) and joined again when read.
+  split into parts and joined again when read.
 - The index of names, folders and message ids is stored locally (`indice.json`) and backed up in
   the channel, so the drive can be restored on another PC.
 - **No telemetry and no server of its own:** your PC talks directly to Telegram.
 
-## Telegram app key (api_id / api_hash)
-
-Telegram requires every client program to have its own API credentials. Tele2Drive-Rust does not
-ship a shared key in the public build. Create your own free key:
-
-1. Open [my.telegram.org](https://my.telegram.org) and sign in with your Telegram account.
-2. Open **API development tools** and create an app. Any name works.
-3. Copy the `api_id` (numbers) and `api_hash` (32 letters and numbers).
-4. Paste them into Tele2Drive-Rust on first start, or later under **Options › Telegram app key**.
-
-Your key is stored in `config.json` in your data folder; `api_hash` is encrypted with Windows
-DPAPI.
-
 ## Data folder
 
-By default, data lives in `Tele2Drive-dados` next to the exe: config, encrypted session, index,
-cache and log. Set the `T2D_DATA_DIR` environment variable to use another folder.
-
-The folder is compatible with the Electron Tele2Drive build: settings, the Telegram app key and
-the encryption key are read from the same format (Windows DPAPI / Electron `safeStorage`). The
-login session uses its own DPAPI-encrypted format, so sign in again once after switching.
+By default, data lives in `Mountvia-dados` next to the exe: config, encrypted session, index,
+cache and log. Set the `MOUNTVIA_DATA_DIR` environment variable to use another folder. If
+`Mountvia-dados` does not exist yet but another folder ending in `-dados` with a `config.json`
+exists next to the exe, Mountvia adopts it so existing settings and the saved session stay in
+place.
 
 For a truly portable setup, keep the exe and its `vendor\` folder together, for example in a
-folder on a USB stick or in `D:\Apps\Tele2Drive-Rust\`.
-
-## Differences from the Electron edition
-
-The drive, encryption, humanized sending, account pool, mount and updater are included. The Rust
-edition is smaller and focused, so some Electron features are reduced or missing:
-
-- Folder = private channel management is not included; folders live in the index only.
-- Conversation sync imports files by reference and scans history, but tag handling is reduced.
-- The icon pre-loader is reduced.
-- The account pool, appearance themes and in-place updater are Rust-edition features.
-- The login session has a new format; sign in again once when moving from Electron.
+folder on a USB stick or in `D:\Apps\Mountvia\`.
 
 ## Build from source
 
@@ -170,34 +163,34 @@ Requires Windows, a recent **Rust stable** toolchain with the MSVC target, the W
 (`rc.exe` is used to embed the exe icon) and the support binaries for the full drive.
 
 ```bash
-git clone https://github.com/Artleboss2/Tele2Drive-Rust.git
-cd Tele2Drive-Rust
+git clone https://github.com/Artleboss2/Mountvia.git
+cd Mountvia
 ```
 
 1. Put the support binaries in `vendor/` (they are gitignored):
-   - `vendor/rclone.exe` — [rclone for Windows 64-bit](https://rclone.org/downloads/) (MIT)
-   - `vendor/winfsp.msi` — [WinFsp 2.x](https://github.com/winfsp/winfsp/releases) (GPLv3 with
-     FLOSS exception)
-2. Build, test and run:
+   - `vendor/rclone.exe` — [rclone for Windows 64-bit](https://rclone.org/downloads/)
+   - `vendor/winfsp.msi` — [WinFsp 2.x](https://github.com/winfsp/winfsp/releases)
+   - `vendor/LICENSE-rclone.txt` and `vendor/LICENSE-winfsp.txt` — keep the upstream license files
+2. Optional local app key: place `chave-api.dat` in the repository root (obfuscated JSON with
+   `apiId` and `apiHash` using the local key obfuscation in `src/config.rs`), or set
+   `MOUNTVIA_API_ID` and `MOUNTVIA_API_HASH` when running.
+3. Build and test:
 
    ```bash
    cargo test --release --locked
    cargo build --release --locked --features public
    ```
 
-   `--features public` builds the public variant shipped in the releases (no embedded key). Without
-   it, a personal build can read an embedded key from `TELEDISCO_API_ID` + `TELEDISCO_API_HASH`
-   environment variables or an obfuscated `chave-api.dat` beside the exe. Do not publish a personal
-   build.
-3. The exe is `target\release\tele2drive.exe`. Rename it to `Tele2Drive-Public-Portable.exe` and
-   put `vendor\` beside it, or run the packaging script:
+4. Package the portable build:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts\package-release.ps1
    ```
 
-   It builds the public exe, stages `Tele2Drive-Public-Portable.exe` + `vendor\` into `dist\`,
-   creates `dist\Tele2Drive-Rust-Public.zip`, and writes `dist\SHA256SUMS.txt`.
+   It stages `Mountvia-Public-Portable.exe` + `vendor\` into `dist\Mountvia-Public\`, creates the
+   keyless `dist\Mountvia-Public.zip`, and writes `dist\SHA256SUMS.txt`. If `chave-api.dat` exists
+   in the repository root, it also creates the separate local `dist\Mountvia-Personal\` folder and
+   `dist\Mountvia-Personal.zip` with the key beside `Mountvia-Personal-Portable.exe`.
 
 ### Checks
 
@@ -216,24 +209,27 @@ git config core.hooksPath .githooks
 
 ## Publishing a release
 
-The download links above and the default update source use `Artleboss2/Tele2Drive-Rust`. They
-work when this repository has a release with the exact asset names.
+The download links above and the default update source use `Artleboss2/Mountvia`. They work when
+the latest release has the exact Mountvia asset names above.
 
-Before building, update the version in `Cargo.toml`, `src/config.rs`, `renderer/index.html` and
-the README version badge, then refresh `Cargo.lock` with Cargo.
+Before building, update the version in `Cargo.toml`, `src/config.rs`, `renderer/index.html` and the
+README version badge, then refresh `Cargo.lock` with Cargo.
 
 From the repository root:
 
 ```bash
 powershell -ExecutionPolicy Bypass -File scripts\package-release.ps1
-gh release create v0.17.0 dist/Tele2Drive-Public-Portable.exe dist/Tele2Drive-Rust-Public.zip dist/SHA256SUMS.txt --title "v0.17.0" --notes "Tele2Drive-Rust 0.17.0 (beta)"
+gh release create v1.0.0 dist/Mountvia-Public-Portable.exe dist/Mountvia-Public.zip dist/SHA256SUMS.txt --title "Mountvia v1.0" --notes "Mountvia v1.0" --latest
 ```
 
-Use the new version in place of `v0.17.0`. Keep the release as the latest release, not a draft
-or prerelease, because the updater reads `/releases/latest`. The updater expects
-`Tele2Drive-Public-Portable.exe` in the latest release and checks its SHA-256 digest from GitHub.
-If you use a different owner or repository name, change `REPO_PADRAO` in `src/updater.rs` (and the
-tests that use it) and the download links in this README.
+Use the new `vX.Y.Z` version in place of `v1.0.0`; the updater requires three number parts in the
+tag. Keep the release as the latest release, not a draft or prerelease, because the updater reads
+`/releases/latest`. The updater expects
+`Mountvia-Public-Portable.exe` in the latest release and checks its SHA-256 digest from GitHub. If
+you use a different owner or repository name, change `REPO_PADRAO` in `src/updater.rs` (and the
+tests that use it) and the download links in this README. Upload only the keyless public files
+(`Mountvia-Public-Portable.exe`, `Mountvia-Public.zip`, `SHA256SUMS.txt`); never upload the local
+Personal package or `chave-api.dat`.
 
 ## Project structure
 
@@ -252,7 +248,7 @@ tests that use it) and the download links in this README.
 | `assets/` | app icon (`icon.png`, `icon.ico`) |
 | `build/` | UI wiring check, secret scanner |
 | `scripts/` | release packaging script |
-| `docs/` | promotion playbook and upstream Electron PR plan |
+| `docs/` | promotion notes |
 
 ## Security and privacy
 
@@ -270,21 +266,13 @@ tests that use it) and the download links in this README.
 - **The program never asks for your account password**, only the Telegram code or the two-step
   password if you have one.
 - **No telemetry**, no third-party server in the middle: your PC talks straight to Telegram.
-- **No secrets in Git:** enable the pre-commit hook above; CI also runs the secret scan.
+- **No secrets in Git:** keep `chave-api.dat` local; enable the pre-commit hook above; CI also runs
+  the secret scan.
 
-## License and credits
+## License
 
-Free to use personally and at work; see [LICENSE](LICENSE) (English) and the original
-[LICENCA.txt](LICENCA.txt) (Portuguese, authoritative). Not affiliated with Telegram.
-
-Original program **Xerife TeleDisco** © 2026 **Xerife Tech** ·
-[youtube.com/@xerifetech](https://www.youtube.com/@xerifetech) ·
-[github.com/XerifeTech-code/xerife-teledisco](https://github.com/XerifeTech-code/xerife-teledisco)
-
-English fork **Tele2Drive** by **dimzfrantic** ·
-[github.com/dimzfrantic/Tele2Drive](https://github.com/dimzfrantic/Tele2Drive)
-
-Rust edition **Tele2Drive-Rust** by **Artleboss2**.
+Free to use personally and at work; see [LICENSE](LICENSE) (English) and [LICENCA.txt](LICENCA.txt)
+(Portuguese). Mountvia is not affiliated with Telegram.
 
 Built with [Rust](https://www.rust-lang.org/), [tao](https://github.com/tauri-apps/tao),
 [wry](https://github.com/tauri-apps/wry), [grammers](https://github.com/Lonami/grammers) (MTProto),
