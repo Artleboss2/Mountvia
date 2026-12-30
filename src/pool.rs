@@ -109,15 +109,31 @@ enum BotModo {
     /// A bot just created with @BotFather: it must be this exact bot.
     Criar { id: i64, username: String },
     /// A token found in the @BotFather chat: the BotFather message must have verified this
-    /// Tele2Drive helper username before sign-in (F-33).
+    /// Mountvia helper username before sign-in (F-33).
     Recuperar { username: String },
 }
 
-/// Names Tele2Drive gives to helper bots: "t2d_" + 8 hex characters + "_bot".
+/// Helper bot names: a short prefix + "_" + 8 hex characters + "_bot". Existing helper bots
+/// with another short prefix are still recognized when importing.
 fn eh_helper_bot(username: &str) -> bool {
-    username.strip_prefix("t2d_").and_then(|r| r.strip_suffix("_bot"))
-        .map(|m| m.len() == 8 && m.chars().all(|c| c.is_ascii_hexdigit()))
-        .unwrap_or(false)
+    let mut parts = username.split('_');
+    let Some(prefix) = parts.next() else { return false };
+    let Some(code) = parts.next() else { return false };
+    if parts.next() != Some("bot") || parts.next().is_some() { return false; }
+    let prefix_ok = prefix == "mountvia"
+        || (prefix.len() >= 3 && prefix.len() <= 12 && prefix.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()));
+    prefix_ok && code.len() == 8 && code.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// Parses the number from a helper name such as "Mountvia helper N".
+fn numero_helper(nome: &str) -> Option<usize> {
+    let (prefix, n) = nome.rsplit_once(" helper ")?;
+    if prefix.is_empty() { return None; }
+    n.trim().parse::<usize>().ok()
+}
+
+fn proximo_numero_helper<'a>(nomes: impl IntoIterator<Item = &'a str>) -> usize {
+    nomes.into_iter().filter_map(numero_helper).max().unwrap_or(0) + 1
 }
 
 fn redigir(texto: &str) -> String { telegram::redigir_sensivel(texto) }
@@ -708,7 +724,7 @@ impl Engine {
         let ids: HashSet<String> = contas.iter().map(|c| c.id.clone()).collect();
         let mut vistos_id = HashSet::new();
         let mut vistos_token = HashSet::new();
-        // F-33: only sign in to tokens whose BotFather message names a Tele2Drive helper bot.
+        // F-33: only sign in to tokens whose BotFather message names a Mountvia helper bot.
         // Tokens with no verified helper username are skipped before any login attempt.
         let mut candidatos: Vec<(String, String)> = Vec::new();
         for (id, uname, tok) in tokens {
@@ -740,7 +756,7 @@ impl Engine {
             *self.pool_bots_prog.lock().unwrap_or_else(|e| e.into_inner()) = json!({ "feito": resumo.adicionados, "total": total, "modo": "importar" });
             self.emit();
             let numero = { let (_, cs) = self.pool_cfg(); self.pool_proximo_numero(&cs) };
-            let nome = format!("Tele2Drive helper {}", numero);
+            let nome = format!("Mountvia helper {}", numero);
             let modo = BotModo::Recuperar { username: uname };
             match self.pool_instalar_bot(&main_tg, &ch, api_id, &api_hash, &token, nome, modo, main_id, gen).await {
                 Ok(BotOutcome::Adicionado) => { resumo.adicionados += 1; }
@@ -773,12 +789,10 @@ impl Engine {
         telegram::apagar_sessao(dest);
     }
 
-    /// Next free "Tele2Drive helper N" number, so helpers keep counting after recovery or removal.
+    /// Next free "Mountvia helper N" number, so helpers keep counting after recovery or removal.
+    /// Existing helper names still count regardless of their prefix.
     fn pool_proximo_numero(&self, contas: &[PoolAccount]) -> usize {
-        contas.iter()
-            .filter_map(|c| c.name.strip_prefix("Tele2Drive helper ").and_then(|n| n.trim().parse::<usize>().ok()))
-            .max()
-            .unwrap_or(0) + 1
+        proximo_numero_helper(contas.iter().map(|c| c.name.as_str()))
     }
 
     /// True while the main account that started a helper job is still signed in.
@@ -815,7 +829,7 @@ impl Engine {
     /// Signs a helper bot in with its token, gives it post rights in the channel, saves its
     /// session and puts it in the pool. Used for new bots (`BotModo::Criar`) and for helper bots
     /// found in @BotFather (`BotModo::Recuperar`). Returns Ok(false) when a recovered token is
-    /// skipped: it belongs to a bot that is not a Tele2Drive helper, or it is no longer valid.
+    /// skipped: it belongs to a bot that is not a Mountvia helper, or it is no longer valid.
     async fn pool_instalar_bot(self: &Arc<Self>, main_tg: &TgClient, ch: &ChannelInfo, api_id: i32, api_hash: &str, token: &str, nome: String, modo: BotModo, main_id: i64, gen: u64) -> Result<BotOutcome, String> {
         // The bot id is the part of the token before ':', so the session file already gets its
         // final name. It is removed again if the bot is skipped or cannot finish.
@@ -961,7 +975,7 @@ impl Engine {
         let Some(ch) = self.canal_info() else { return Err("The storage channel is missing. Sign in again with the main account.".into()); };
         let Some((api_id, api_hash)) = self.api_key() else { return Err("No Telegram app key. Enter your api_id and api_hash first.".into()); };
         let numero = { let (_, contas) = self.pool_cfg(); self.pool_proximo_numero(&contas) };
-        let nome = format!("Tele2Drive helper {}", numero);
+        let nome = format!("Mountvia helper {}", numero);
         let criado = telegram::criar_bot(&main_tg, &nome, primeiro).await?;
         let modo = BotModo::Criar { id: criado.id, username: criado.username.clone() };
         self.pool_instalar_bot(&main_tg, &ch, api_id, &api_hash, &criado.token, nome, modo, main_id, gen).await.map(|_| ())
@@ -1435,7 +1449,7 @@ mod tests {
 
     #[test]
     fn staged_session_swap_restores_the_old_session_on_undo() {
-        let d = std::env::temp_dir().join(format!("t2d-pool-swap-{}-{}", std::process::id(), rand_hex(6)));
+        let d = std::env::temp_dir().join(format!("mountvia-pool-swap-{}-{}", std::process::id(), rand_hex(6)));
         std::fs::create_dir_all(&d).unwrap();
         let dest = d.join("123.json");
         let tmp = d.join("pending-123.json");
@@ -1456,17 +1470,26 @@ mod tests {
     }
 
     #[test]
+    fn helper_numbering_counts_mountvia_and_legacy_names() {
+        assert_eq!(proximo_numero_helper(["Mountvia helper 2", "Mountvia helper 7"]), 8);
+        assert_eq!(proximo_numero_helper(["Outro helper 4", "Mountvia helper 2"]), 5);
+        assert_eq!(proximo_numero_helper(["Mountvia helper 3", "Outro helper 6"]), 7);
+        assert_eq!(proximo_numero_helper(["some other account", "Mountvia helper x"]), 1);
+    }
+
+    #[test]
     fn bot_token_username_validation_and_redacted_reports() {
         let ok_tok = format!("{}:{}", ["123456", "789"].concat(), ["AA", "TestOnlyNotRealTelegramSecret1234567890"].concat());
         assert!(token_bot_valido(&ok_tok));
         assert!(!token_bot_valido("123:short"));
         assert!(!token_bot_valido("not-a-token"));
-        assert!(eh_helper_bot("t2d_1234abcd_bot"));
-        assert!(!eh_helper_bot("t2d_xyz_bot"));
+        assert!(eh_helper_bot("mountvia_1234abcd_bot"));
+        assert!(eh_helper_bot("old_1234abcd_bot"));
+        assert!(!eh_helper_bot("old_xyz_bot"));
         assert!(!eh_helper_bot("some_other_bot"));
-        let r = resultado_falha_bot(&BotModo::Recuperar { username: "t2d_1234abcd_bot".into() }, true, "boom").unwrap();
+        let r = resultado_falha_bot(&BotModo::Recuperar { username: "old_1234abcd_bot".into() }, true, "boom").unwrap();
         assert_eq!(r, BotOutcome::Ignorado);
-        let r = resultado_falha_bot(&BotModo::Recuperar { username: "t2d_1234abcd_bot".into() }, false, &format!("bad token {} phone +33 6 12 34 56 78", ok_tok)).unwrap();
+        let r = resultado_falha_bot(&BotModo::Recuperar { username: "old_1234abcd_bot".into() }, false, &format!("bad token {} phone +33 6 12 34 56 78", ok_tok)).unwrap();
         match r { BotOutcome::Falhou(m) => { assert!(!m.contains(&ok_tok)); assert!(!m.contains("+33")); assert!(m.contains("[REDACTED_TOKEN]")); }, _ => panic!("permanent failure must be reported") }
         let mut resumo = ResumoImport::default();
         resumo.ignorados = 1; resumo.falhas = 1; resumo.primeiro_erro = Some(format!("failed with {}", ok_tok));
@@ -1478,7 +1501,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn main_pool_worker_shares_the_engine_pacer_and_gate() {
-        let dir = std::env::temp_dir().join(format!("t2d-pool-pacer-{}-{}", std::process::id(), rand_hex(6)));
+        let dir = std::env::temp_dir().join(format!("mountvia-pool-pacer-{}-{}", std::process::id(), rand_hex(6)));
         std::fs::create_dir_all(&dir).unwrap();
         let eng = Engine::new(
             dir.clone(), PathBuf::from("rclone.exe"), PathBuf::from("winfsp.msi"),
