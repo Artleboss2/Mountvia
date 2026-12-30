@@ -1,15 +1,15 @@
 [package]
-name = "tele2drive"
-version = "0.16.0"
+name = "mountvia"
+version = "1.0.0"
 edition = "2021"
-description = "Tele2Drive-Rust - use Telegram as an unlimited drive on Windows (native Rust edition)"
+description = "Mountvia - use Telegram as an unlimited drive on Windows (native Rust edition)"
 license-file = "LICENSE"
-repository = "https://github.com/Artleboss2/Tele2Drive-Rust"
+repository = "https://github.com/Artleboss2/Mountvia"
 readme = "README.md"
 publish = false
 
 [[bin]]
-name = "tele2drive"
+name = "mountvia"
 path = "src/main.rs"
 
 [features]
