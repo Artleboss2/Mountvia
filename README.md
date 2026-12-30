@@ -219,6 +219,9 @@ git config core.hooksPath .githooks
 The download links above and the default update source use `Artleboss2/Tele2Drive-Rust`. They
 work when this repository has a release with the exact asset names.
 
+Before building, update the version in `Cargo.toml`, `src/config.rs`, `renderer/index.html` and
+the README version badge, then refresh `Cargo.lock` with Cargo.
+
 From the repository root:
 
 ```bash
