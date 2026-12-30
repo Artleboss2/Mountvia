@@ -216,20 +216,21 @@ git config core.hooksPath .githooks
 
 ## Publishing a release
 
-The local repository is ready, but the download links above and the default update source use
-`Artleboss2/Tele2Drive-Rust`. They work only after that GitHub repository exists and has a release
-with the exact asset names.
+The download links above and the default update source use `Artleboss2/Tele2Drive-Rust`. They
+work when this repository has a release with the exact asset names.
+
+From the repository root:
 
 ```bash
-git remote add origin git@github.com:Artleboss2/Tele2Drive-Rust.git
-git push -u origin main
 powershell -ExecutionPolicy Bypass -File scripts\package-release.ps1
-gh release create v0.16.0 dist/Tele2Drive-Public-Portable.exe dist/Tele2Drive-Rust-Public.zip dist/SHA256SUMS.txt --title "v0.16.0" --notes "Tele2Drive-Rust 0.16.0 (beta)"
+gh release create v0.17.0 dist/Tele2Drive-Public-Portable.exe dist/Tele2Drive-Rust-Public.zip dist/SHA256SUMS.txt --title "v0.17.0" --notes "Tele2Drive-Rust 0.17.0 (beta)"
 ```
 
-The updater expects `Tele2Drive-Public-Portable.exe` in the latest release and checks its SHA-256
-digest from GitHub. If you use a different owner or repository name, change `REPO_PADRAO` in
-`src/updater.rs` (and the tests that use it) and the download links in this README.
+Use the new version in place of `v0.17.0`. Keep the release as the latest release, not a draft
+or prerelease, because the updater reads `/releases/latest`. The updater expects
+`Tele2Drive-Public-Portable.exe` in the latest release and checks its SHA-256 digest from GitHub.
+If you use a different owner or repository name, change `REPO_PADRAO` in `src/updater.rs` (and the
+tests that use it) and the download links in this README.
 
 ## Project structure
 
