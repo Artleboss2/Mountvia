@@ -27,7 +27,7 @@ pub const GCM_PREFIX: &str = "v2:";
 /// Minimum password length for a new vault / password change.
 pub const SENHA_MIN: usize = 8;
 
-const GCM_AAD_PREFIX: &[u8; 6] = b"t2d-v2";
+const GCM_AAD_PREFIX: &[u8] = b"mountvia-v2";
 const VAULT_V1_LOG_N: u8 = 15;
 const VAULT_V1_R: u32 = 8;
 const VAULT_V1_P: u32 = 1;
@@ -66,7 +66,7 @@ fn derivar(senha: &str, sal: &[u8], log_n: u8, r: u32, p: u32) -> Result<[u8; 32
 
 pub fn id_chave(k: &[u8]) -> String {
     let mut h = Sha256::new();
-    h.update(b"teledisco-id");
+    h.update(b"mountvia-id");
     h.update(k);
     let d = h.finalize();
     d.iter().take(8).map(|b| format!("{:02x}", b)).collect()
@@ -172,11 +172,11 @@ fn nonce_v2(iv: &[u8; 16], chunk_index: u32) -> [u8; 12] {
     n
 }
 
-fn aad_v2(chunk_index: u32, plain_len: u32) -> [u8; 14] {
-    let mut aad = [0u8; 14];
-    aad[..6].copy_from_slice(GCM_AAD_PREFIX);
-    aad[6..10].copy_from_slice(&chunk_index.to_be_bytes());
-    aad[10..14].copy_from_slice(&plain_len.to_be_bytes());
+fn aad_v2(chunk_index: u32, plain_len: u32) -> Vec<u8> {
+    let mut aad = Vec::with_capacity(GCM_AAD_PREFIX.len() + 8);
+    aad.extend_from_slice(GCM_AAD_PREFIX);
+    aad.extend_from_slice(&chunk_index.to_be_bytes());
+    aad.extend_from_slice(&plain_len.to_be_bytes());
     aad
 }
 
