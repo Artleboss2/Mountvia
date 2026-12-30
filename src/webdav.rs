@@ -213,7 +213,7 @@ async fn ler_corpo_para_arquivo(req: &mut Req, tf: &std::path::Path) -> Result<i
     Ok(n as i64)
 }
 
-const SPOOL_MAGIC: &[u8; 8] = b"T2DSPL01";
+const SPOOL_MAGIC: &[u8; 8] = b"MVSPL001";
 
 /// Chunked upload with encryption on: the temporary body is encrypted with authenticated AES-GCM
 /// while it arrives, so no plaintext temp file is written (F-24). Returns the plaintext length.
@@ -222,7 +222,7 @@ async fn ler_corpo_para_arquivo_cifrado(req: &mut Req, tf: &std::path::Path, cha
     let mut cif = crate::crypto::Cifrador::novo(chave).map_err(|e| (500, e))?;
     let cx = cif.iv();
     let mut f = std::fs::File::create(tf).map_err(|e| (507, e.to_string()))?;
-    let cab = format!("{}{:04}", std::str::from_utf8(SPOOL_MAGIC).unwrap_or("T2DSPL01"), cx.len());
+    let cab = format!("{}{:04}", std::str::from_utf8(SPOOL_MAGIC).unwrap_or("MVSPL001"), cx.len());
     if let Err(e) = f.write_all(cab.as_bytes()).and_then(|_| f.write_all(cx.as_bytes())) {
         drop(f); let _ = std::fs::remove_file(tf); return Err((507, e.to_string()));
     }
@@ -704,7 +704,7 @@ impl WebDav {
         let is_dir = node.is_dir();
         let mtime = http_date(if node.mtime > 0 { node.mtime } else { now_ms() });
         let ctime = iso_date(if node.ctime > 0 { node.ctime } else { node.mtime });
-        let name = if node.path == "/" { "Tele2Drive".to_string() } else { base_of(&node.path) };
+        let name = if node.path == "/" { "Mountvia".to_string() } else { base_of(&node.path) };
         let mut props = format!("<D:displayname>{}</D:displayname><D:getlastmodified>{}</D:getlastmodified><D:creationdate>{}</D:creationdate>", esc_xml(&name), mtime, ctime);
         if is_dir {
             props.push_str("<D:resourcetype><D:collection/></D:resourcetype>");
@@ -1114,7 +1114,7 @@ impl WebDav {
     }
 
     fn caption(&self, _p: &str, name: &str, cifrado: bool, i: usize, n_partes: usize) -> String {
-        if cifrado { return "🔒 Tele2Drive (encrypted file)".to_string(); }
+        if cifrado { return "🔒 Mountvia (encrypted file)".to_string(); }
         let p = _p;
         let multi = n_partes > 1;
         if multi { format!("📁 {} (part {}/{})", p, i + 1, n_partes) } else { format!("📁 {}", p) }
@@ -1368,7 +1368,7 @@ mod tests {
     use tokio::net::{TcpListener, TcpStream};
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("t2d-webdav-test-{}-{}-{}", tag, std::process::id(), rand_hex(6)));
+        let dir = std::env::temp_dir().join(format!("mountvia-webdav-test-{}-{}-{}", tag, std::process::id(), rand_hex(6)));
         let _ = std::fs::create_dir_all(&dir);
         dir
     }
