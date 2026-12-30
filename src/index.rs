@@ -335,7 +335,7 @@ impl IndexStore {
     fn to_json_com_meta(&self, meta: &Map<String, Value>) -> Value {
         let mut nodes: Vec<&Node> = self.nodes.values().collect();
         nodes.sort_by(|a, b| a.path.cmp(&b.path));
-        json!({ "app": "xerife-teledisco", "version": 1, "rev": self.rev, "savedAt": now_ms(), "nodes": nodes, "meta": Value::Object(meta.clone()) })
+        json!({ "app": "mountvia", "version": 1, "rev": self.rev, "savedAt": now_ms(), "nodes": nodes, "meta": Value::Object(meta.clone()) })
     }
 
     pub fn to_json(&self) -> Value { self.to_json_com_meta(&self.meta) }
@@ -799,7 +799,7 @@ pub fn mesclar_indices(base: Option<&Value>, local: &Value, remote: &Value) -> (
             && eq_opt(&meta.get("tombstones"), &remote.get("meta").and_then(|v| v.get("tombstones")));
     }
     let rev = local.get("rev").and_then(|v| v.as_i64()).unwrap_or(0).max(remote.get("rev").and_then(|v| v.as_i64()).unwrap_or(0)) + if igual { 0 } else { 1 };
-    (json!({ "app": "xerife-teledisco", "version": 1, "rev": rev, "nodes": nodes, "meta": Value::Object(meta) }), igual)
+    (json!({ "app": "mountvia", "version": 1, "rev": rev, "nodes": nodes, "meta": Value::Object(meta) }), igual)
 }
 
 fn guard_tomb(m: &mut Map<String, Value>, k: &str, at: i64, now: i64, ttl: i64) {
@@ -981,7 +981,7 @@ mod tests {
     use super::*;
 
     fn temp_store() -> IndexStore {
-        let dir = std::env::temp_dir().join(format!("t2d-index-test-{}-{}", std::process::id(), crate::util::rand_hex(6)));
+        let dir = std::env::temp_dir().join(format!("mountvia-index-test-{}-{}", std::process::id(), crate::util::rand_hex(6)));
         let _ = fs::create_dir_all(&dir);
         IndexStore::new(dir.join("indice.json"), None)
     }
@@ -1086,7 +1086,7 @@ mod tests {
     }
 
     fn idx(nodes: Vec<Node>, tombstones: Value) -> Value {
-        json!({ "app": "xerife-teledisco", "version": 1, "rev": 1, "nodes": nodes, "meta": { "tombstones": tombstones } })
+        json!({ "app": "mountvia", "version": 1, "rev": 1, "nodes": nodes, "meta": { "tombstones": tombstones } })
     }
     fn dir_node(path: &str) -> Node {
         Node { path: path.into(), kind: "dir".into(), ..Default::default() }
@@ -1214,7 +1214,7 @@ mod tests {
     fn from_json_is_strict_and_rejects_bad_version_nodes_paths_and_parts() {
         let mut ix = temp_store();
         let good = json!({
-            "app": "xerife-teledisco", "version": 1, "rev": 3,
+            "app": "mountvia", "version": 1, "rev": 3,
             "nodes": [ { "path": "/", "type": "dir" }, { "path": "/a.txt", "type": "file", "size": 1, "parts": [{ "msgId": 5, "size": 1 }], "mtime": 1, "ctime": 1 } ],
             "meta": {}
         });
@@ -1222,7 +1222,7 @@ mod tests {
         assert!(!ix.dirty());
         let before = snapshot(&ix);
         let bad_cases = vec![
-            json!({ "app": "xerife-teledisco", "version": 2, "nodes": [], "meta": {} }),
+            json!({ "app": "mountvia", "version": 2, "nodes": [], "meta": {} }),
             json!({ "version": 1, "nodes": "not-an-array", "meta": {} }),
             json!({ "version": 1, "nodes": [ { "path": "/x.txt", "type": "file", "size": "bad" } ], "meta": {} }),
             json!({ "version": 1, "nodes": [ { "path": "/../evil.txt", "type": "file", "size": 0, "empty": true } ], "meta": {} }),
