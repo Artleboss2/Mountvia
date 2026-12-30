@@ -273,7 +273,7 @@ fn alvo_abrir_valido(alvo: &str) -> Result<(), String> {
         || lower.starts_with("mailto:")
         || alvo.contains("://");
     if looks_url && !crate::updater::url_release_valida(alvo) {
-        return Err("Only Tele2Drive release links can be opened.".into());
+        return Err("Only Mountvia release links can be opened.".into());
     }
     Ok(())
 }
@@ -331,12 +331,12 @@ mod tests {
 
     #[test]
     fn open_validation_blocks_foreign_urls_and_keeps_paths_literal() {
-        assert!(alvo_abrir_valido("https://github.com/Artleboss2/Tele2Drive-Rust/releases/tag/v0.16.0").is_ok());
-        assert!(alvo_abrir_valido("https://github.com/Artleboss2/Tele2Drive-Rust/releases/tag/v0.16.0&calc").is_err());
-        assert!(alvo_abrir_valido("https://evil.test/Tele2Drive").is_err());
+        assert!(alvo_abrir_valido("https://github.com/Artleboss2/Mountvia/releases/tag/v0.16.0").is_ok());
+        assert!(alvo_abrir_valido("https://github.com/Artleboss2/Mountvia/releases/tag/v0.16.0&calc").is_err());
+        assert!(alvo_abrir_valido("https://evil.test/Mountvia").is_err());
         assert!(alvo_abrir_valido("file:///C:/Windows/System32/calc.exe").is_err());
         assert!(alvo_abrir_valido("mailto:someone@example.test").is_err());
-        assert!(alvo_abrir_valido("C:\\Temp\\t2d&calc|test").is_ok(), "a folder path is passed literally, not through a shell");
+        assert!(alvo_abrir_valido("C:\\Temp\\mountvia&calc|test").is_ok(), "a folder path is passed literally, not through a shell");
         assert!(alvo_abrir_valido("T:\\").is_ok());
         assert!(alvo_abrir_valido("bad\0path").is_err());
     }
