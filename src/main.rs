@@ -1,4 +1,4 @@
-// Tele2Drive — Rust edition. Same UI (renderer/* embedded unchanged) talking to this native core
+// Mountvia — Rust edition. Same UI (renderer/* embedded unchanged) talking to this native core
 // through a small window.api bridge instead of Electron IPC. Far lighter than the Electron build:
 // one native window (WebView2) and one Rust process.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -39,9 +39,9 @@ enum UserEvent {
 
 const BRIDGE_JS: &str = r#"
 (function(){
-  var T2D_TOKEN = "__T2D_TOKEN__";
+  var MOUNTVIA_TOKEN = "__MOUNTVIA_TOKEN__";
   var pending = new Map(); var seq = 0; var handlers = { estado: [], erro: [] };
-  window.__t2d = {
+  window.__mountvia = {
     resolve: function(id, ok, payload) {
       var p = pending.get(id); if (!p) return; pending.delete(id);
       p(ok ? { ok: true, data: payload === undefined ? true : payload } : { ok: false, error: payload });
@@ -54,7 +54,7 @@ const BRIDGE_JS: &str = r#"
   function call(ch, args) {
     return new Promise(function(res){
       var id = ++seq; pending.set(id, res);
-      try { window.ipc.postMessage(JSON.stringify({ id: id, ch: ch, args: args, token: T2D_TOKEN })); }
+      try { window.ipc.postMessage(JSON.stringify({ id: id, ch: ch, args: args, token: MOUNTVIA_TOKEN })); }
       catch (e) { pending.delete(id); res({ ok: false, error: String(e) }); }
     });
   }
@@ -90,13 +90,13 @@ fn achar_vendor(exe_dir: &std::path::Path, name: &str) -> PathBuf {
 }
 
 /// The WebView may only show the bundled app page. Parsing the authority strictly rejects foreign
-/// hosts, user-info tricks and the old `http://t2d.localhost...` prefix bypass.
+/// hosts and user-info tricks.
 fn navegacao_permitida(url: &str) -> bool {
-    let (rest, host) = if let Some(r) = url.strip_prefix("t2d://") {
+    let (rest, host) = if let Some(r) = url.strip_prefix("mountvia://") {
         (r, "localhost")
     } else if let Some(r) = url.strip_prefix("http://") {
-        // Wry serves the custom `t2d` protocol on WebView2 through this workaround host.
-        (r, "t2d.localhost")
+        // Wry serves the custom `mountvia` protocol on WebView2 through this workaround host.
+        (r, "mountvia.localhost")
     } else {
         return false;
     };
@@ -163,10 +163,10 @@ fn instalar_winfsp(engine: &Engine) -> bool {
 }
 
 fn escolher_pasta(inicial: &str) -> Option<String> {
-    let script = "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = 'Tele2Drive cache folder'; if ($env:T2D_START) { $d.SelectedPath = $env:T2D_START }; $r = $d.ShowDialog(); if ($r -eq 'OK') { Write-Output $d.SelectedPath }";
+    let script = "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = 'Mountvia cache folder'; if ($env:MOUNTVIA_START) { $d.SelectedPath = $env:MOUNTVIA_START }; $r = $d.ShowDialog(); if ($r -eq 'OK') { Write-Output $d.SelectedPath }";
     let out = util::comando("powershell.exe")
         .args(["-NoProfile", "-STA", "-Command", script])
-        .env("T2D_START", inicial)
+        .env("MOUNTVIA_START", inicial)
         .output().ok()?;
     let txt = String::from_utf8_lossy(&out.stdout);
     let line = txt.lines().map(|l| l.trim()).filter(|l| !l.is_empty()).last()?;
@@ -229,10 +229,10 @@ async fn handle_ipc(engine: Arc<Engine>, ch: &str, args: Value) -> Result<Value,
             let r = tokio::task::spawn_blocking(move || escolher_pasta(&inicial)).await.map_err(|e| e.to_string())?;
             match r {
                 Some(p) => {
-                    let full = PathBuf::from(p).join("Tele2Drive-cache");
+                    let full = PathBuf::from(p).join("Mountvia-cache");
                     let full_s = full.to_string_lossy().to_string();
                     if let Some(l) = engine.mounter.current_letter() {
-                        if full_s.to_uppercase().starts_with(&format!("{}:", l)) { return Err("The cache cannot live inside the Tele2Drive drive itself.".into()); }
+                        if full_s.to_uppercase().starts_with(&format!("{}:", l)) { return Err("The cache cannot live inside the Mountvia drive itself.".into()); }
                     }
                     Ok(json!(full_s))
                 }
@@ -284,23 +284,23 @@ mod tests {
 
     #[test]
     fn navigation_allows_only_the_local_app_page() {
-        assert!(navegacao_permitida("t2d://localhost/index.html"));
-        assert!(navegacao_permitida("t2d://localhost/index.html#section"));
+        assert!(navegacao_permitida("mountvia://localhost/index.html"));
+        assert!(navegacao_permitida("mountvia://localhost/index.html#section"));
         // WebView2 receives the wry custom-scheme workaround URL for the initial page.
-        assert!(navegacao_permitida("http://t2d.localhost/index.html"));
-        assert!(navegacao_permitida("http://T2D.LOCALHOST/"));
-        assert!(navegacao_permitida("http://t2d.localhost/index.html#section"));
-        assert!(!navegacao_permitida("http://t2d.localhost:8080/index.html"));
-        assert!(!navegacao_permitida("http://user@t2d.localhost/index.html"));
-        assert!(!navegacao_permitida("https://t2d.localhost/index.html"));
-        assert!(!navegacao_permitida("http://t2d.localhost/other.html"));
-        assert!(!navegacao_permitida("http://t2d.localhost/index.html?x=1"));
-        assert!(!navegacao_permitida("http://t2d.localhost.evil.test/"));
-        assert!(!navegacao_permitida("http://t2d.localhost@evil.test/"));
-        assert!(!navegacao_permitida("t2d://localhost/index.html?x=1"));
-        assert!(!navegacao_permitida("t2d://localhost.evil.test/index.html"));
-        assert!(!navegacao_permitida("t2d://evil.test/index.html"));
-        assert!(!navegacao_permitida("t2d://localhost@evil.test/index.html"));
+        assert!(navegacao_permitida("http://mountvia.localhost/index.html"));
+        assert!(navegacao_permitida("http://MOUNTVIA.LOCALHOST/"));
+        assert!(navegacao_permitida("http://mountvia.localhost/index.html#section"));
+        assert!(!navegacao_permitida("http://mountvia.localhost:8080/index.html"));
+        assert!(!navegacao_permitida("http://user@mountvia.localhost/index.html"));
+        assert!(!navegacao_permitida("https://mountvia.localhost/index.html"));
+        assert!(!navegacao_permitida("http://mountvia.localhost/other.html"));
+        assert!(!navegacao_permitida("http://mountvia.localhost/index.html?x=1"));
+        assert!(!navegacao_permitida("http://mountvia.localhost.evil.test/"));
+        assert!(!navegacao_permitida("http://mountvia.localhost@evil.test/"));
+        assert!(!navegacao_permitida("mountvia://localhost/index.html?x=1"));
+        assert!(!navegacao_permitida("mountvia://localhost.evil.test/index.html"));
+        assert!(!navegacao_permitida("mountvia://evil.test/index.html"));
+        assert!(!navegacao_permitida("mountvia://localhost@evil.test/index.html"));
         assert!(!navegacao_permitida("https://github.com/"));
     }
 
@@ -324,8 +324,24 @@ mod tests {
     }
 
     #[test]
+    fn data_folder_prefers_mountvia_and_keeps_legacy_folder() {
+        let base = std::env::temp_dir().join(format!("mountvia-data-dir-test-{}", util::rand_hex(6)));
+        std::fs::create_dir_all(&base).unwrap();
+        let novo = base.join("Mountvia-dados");
+        let antigo = base.join("edicao-antiga-dados");
+        assert_eq!(pasta_dados_padrao(&base), novo, "fresh installs use the new folder");
+        std::fs::create_dir_all(&antigo).unwrap();
+        assert_eq!(pasta_dados_padrao(&base), novo, "a folder without config.json is ignored");
+        std::fs::write(antigo.join("config.json"), "{}").unwrap();
+        assert_eq!(pasta_dados_padrao(&base), antigo, "existing data folder is reused");
+        std::fs::create_dir_all(&novo).unwrap();
+        assert_eq!(pasta_dados_padrao(&base), novo, "the new folder wins when both exist");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
     fn vendor_lookup_ignores_parent_data_and_cwd_planted_files() {
-        let base = std::env::temp_dir().join(format!("t2d-vendor-test-{}", util::rand_hex(6)));
+        let base = std::env::temp_dir().join(format!("mountvia-vendor-test-{}", util::rand_hex(6)));
         let exe = base.join("app");
         let parent_vendor = base.join("vendor");
         std::fs::create_dir_all(&parent_vendor).unwrap();
@@ -344,11 +360,29 @@ mod tests {
     }
 }
 
+fn pasta_dados_padrao(exe_dir: &std::path::Path) -> PathBuf {
+    let novo = exe_dir.join("Mountvia-dados");
+    if novo.is_dir() { return novo; }
+    // Adopt an existing data folder from an earlier edition when it has the expected folder
+    // suffix and a config file, so existing settings and the saved session stay in place.
+    if let Ok(rd) = std::fs::read_dir(exe_dir) {
+        let mut antigas: Vec<PathBuf> = rd.flatten().map(|e| e.path())
+            .filter(|p| p.is_dir()
+                && p.file_name().and_then(|n| n.to_str())
+                    .map(|n| n.to_lowercase().ends_with("-dados")).unwrap_or(false)
+                && p.join("config.json").is_file())
+            .collect();
+        antigas.sort();
+        if let Some(antiga) = antigas.into_iter().next() { return antiga; }
+    }
+    novo
+}
+
 fn main() {
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|x| x.to_path_buf())).unwrap_or_else(|| PathBuf::from("."));
-    let data_dir = match std::env::var("T2D_DATA_DIR") {
-        Ok(v) if !v.is_empty() => PathBuf::from(v),
-        _ => exe_dir.join("Tele2Drive-dados"),
+    let data_dir = match crate::config::env_nao_vazio("MOUNTVIA_DATA_DIR") {
+        Some(v) => PathBuf::from(v),
+        None => pasta_dados_padrao(&exe_dir),
     };
     let _ = std::fs::create_dir_all(&data_dir);
     let atualizado_arg = std::env::args().any(|a| a == "--updated");
@@ -364,7 +398,7 @@ fn main() {
                         std::thread::sleep(std::time::Duration::from_millis(250));
                         continue;
                     }
-                    instance_lock::show_error("Tele2Drive", &e);
+                    instance_lock::show_error("Mountvia", &e);
                     eprintln!("{}", e);
                     return;
                 }
@@ -377,7 +411,7 @@ fn main() {
     let rclone_path = achar_vendor(&exe_dir, "rclone.exe");
     let winfsp_msi = achar_vendor(&exe_dir, "winfsp.msi");
     let cfg = Config::load(&data_dir);
-    let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().thread_name("tele2drive").build().expect("tokio runtime");
+    let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().thread_name("mountvia").build().expect("tokio runtime");
 
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
@@ -388,14 +422,14 @@ fn main() {
         Box::new(move || { let _ = proxy_emit.send_event(UserEvent::Estado); }),
         Box::new(move |m: &str| {
             let msg = serde_json::to_string(m).unwrap_or_else(|_| "\"Error\"".into());
-            let _ = proxy_err.send_event(UserEvent::Eval(format!("window.__t2d&&window.__t2d.emit('erro',{});", msg)));
+            let _ = proxy_err.send_event(UserEvent::Eval(format!("window.__mountvia&&window.__mountvia.emit('erro',{});", msg)));
         }),
         rt.handle().clone(),
     );
 
     let icon = renderer_assets::window_icon_for(&engine.cor_tema());
     let mut builder = WindowBuilder::new()
-        .with_title("Tele2Drive")
+        .with_title("Mountvia")
         .with_inner_size(LogicalSize::new(1040.0, 700.0))
         .with_min_inner_size(LogicalSize::new(760.0, 540.0))
         .with_window_icon(icon.clone());
@@ -410,7 +444,7 @@ fn main() {
     let ipc_proxy = proxy.clone();
     let ipc_rt = rt.handle().clone();
     let bridge_token = util::rand_hex(16);
-    let bridge_js = BRIDGE_JS.replace("__T2D_TOKEN__", &bridge_token);
+    let bridge_js = BRIDGE_JS.replace("__MOUNTVIA_TOKEN__", &bridge_token);
     let ipc_esperado = bridge_token.clone();
     let proto_engine = engine.clone();
     let webview = WebViewBuilder::new()
@@ -433,18 +467,18 @@ fn main() {
                 let js = match r {
                     Ok(data) => {
                         let d = serde_json::to_string(&data).unwrap_or_else(|_| "null".into());
-                        format!("window.__t2d&&window.__t2d.resolve({},true,{});", id, d)
+                        format!("window.__mountvia&&window.__mountvia.resolve({},true,{});", id, d)
                     }
                     Err(e) => {
                         let m = telegram::traduz(&e);
                         if ch != "validarChaveApi" { eng.log(&format!("Error: {}", m)); }
-                        format!("window.__t2d&&window.__t2d.resolve({},false,{});", id, serde_json::to_string(&m).unwrap_or_else(|_| "\"Error\"".into()))
+                        format!("window.__mountvia&&window.__mountvia.resolve({},false,{});", id, serde_json::to_string(&m).unwrap_or_else(|_| "\"Error\"".into()))
                     }
                 };
                 let _ = px.send_event(UserEvent::Eval(js));
             });
         })
-        .with_custom_protocol("t2d".to_string(), move |_id, req: wry::http::Request<Vec<u8>>| {
+        .with_custom_protocol("mountvia".to_string(), move |_id, req: wry::http::Request<Vec<u8>>| {
             let path = req.uri().path().to_string();
             let query = req.uri().query().unwrap_or("");
             let cor = cor_do_query(query).unwrap_or_else(|| proto_engine.cor_tema());
@@ -464,7 +498,7 @@ fn main() {
             }
         })
         .with_navigation_handler(|url| navegacao_permitida(&url))
-        .with_url("t2d://localhost/index.html")
+        .with_url("mountvia://localhost/index.html")
         .build(&window)
         .expect("webview");
 
@@ -501,7 +535,7 @@ fn main() {
         match event {
             Event::UserEvent(UserEvent::Estado) => {
                 let st = serde_json::to_string(&loop_engine.state()).unwrap_or_else(|_| "null".into());
-                let _ = webview.evaluate_script(&format!("window.__t2d&&window.__t2d.emit('estado',{});", st));
+                let _ = webview.evaluate_script(&format!("window.__mountvia&&window.__mountvia.emit('estado',{});", st));
             }
             Event::UserEvent(UserEvent::Eval(js)) => { let _ = webview.evaluate_script(&js); }
             Event::UserEvent(UserEvent::Tema(cor)) => {
