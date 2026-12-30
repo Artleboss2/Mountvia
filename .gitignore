@@ -2,7 +2,7 @@
 *.log
 
 # Local app data and build output
-/Tele2Drive-dados/
+/Mountvia-dados/
 /dist/
 /apikey.txt
 /.apikey.txt
