@@ -51,9 +51,10 @@ $sums = @()
 foreach ($file in @('Tele2Drive-Public-Portable.exe', 'Tele2Drive-Rust-Public.zip')) {
     $path = Join-Path $dist $file
     $hash = (Get-FileHash -Algorithm SHA256 $path).Hash.ToLowerInvariant()
-    $size = (Get-Item $path).Length
-    $sums += "$hash *$file  ($size bytes, v$Version)"
+    $sums += "$hash *$file"
 }
-$sums | Set-Content (Join-Path $dist 'SHA256SUMS.txt') -Encoding ASCII
+# Write plain LF line endings so GNU sha256sum -c and other standard tools accept the file.
+$sumsPath = Join-Path $dist 'SHA256SUMS.txt'
+[System.IO.File]::WriteAllText($sumsPath, (($sums -join "`n") + "`n"), [System.Text.Encoding]::ASCII)
 $sums | ForEach-Object { Write-Host $_ }
-Write-Host "Release files are in $dist"
+Write-Host "Release files for v$Version are in $dist"
