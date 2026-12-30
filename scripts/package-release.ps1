@@ -38,7 +38,7 @@ Copy-Item $rclone (Join-Path $stage 'vendor\rclone.exe') -Force
 Copy-Item $winfsp (Join-Path $stage 'vendor\winfsp.msi') -Force
 Copy-Item (Join-Path $root 'vendor\LICENSE-rclone.txt') (Join-Path $stage 'vendor\LICENSE-rclone.txt') -Force
 Copy-Item (Join-Path $root 'vendor\LICENSE-winfsp.txt') (Join-Path $stage 'vendor\LICENSE-winfsp.txt') -Force
-Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE.txt') -Force
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE') -Force
 Copy-Item (Join-Path $root 'LICENCA.txt') (Join-Path $stage 'LICENCA.txt') -Force
 Copy-Item (Join-Path $root 'README.md') (Join-Path $stage 'README.md') -Force
 
