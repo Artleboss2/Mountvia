@@ -146,7 +146,7 @@ function runScan() {
 }
 
 function selfTest() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 't2d-secret-scan-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mountvia-secret-scan-'));
   const cleanup = () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} };
   try {
     fs.mkdirSync(path.join(dir, 'build'));
