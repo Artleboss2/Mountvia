@@ -69,7 +69,7 @@ impl Previas {
 
     fn nome(&self, chave: &str, offset: u64) -> String {
         let mut h = Sha256::new();
-        h.update(b"teledisco-previas-v2");
+        h.update(b"mountvia-previas-v2");
         h.update((self.escopo.len() as u64).to_be_bytes());
         h.update(self.escopo.as_bytes());
         h.update((chave.len() as u64).to_be_bytes());
@@ -172,7 +172,7 @@ mod tests {
     use super::*;
 
     fn temp_dir(nome: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("t2d-previas-test-{}-{}-{}", nome, std::process::id(), now_ms()));
+        let d = std::env::temp_dir().join(format!("mountvia-previas-test-{}-{}-{}", nome, std::process::id(), now_ms()));
         let _ = fs::remove_dir_all(&d);
         let _ = fs::create_dir_all(&d);
         d
