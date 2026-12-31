@@ -891,9 +891,34 @@ impl Engine {
             if !self.qr_ativo.load(Ordering::SeqCst) { return Ok(()); }
             self.set_status("aguardando-qr");
             let mut ultimo_url = String::new();
+            let mut retry = telegram::QrRetry::default();
+            let mut avisou_reinicio = false;
             loop {
                 if !self.qr_ativo.load(Ordering::SeqCst) { return Ok(()); }
-                let step = telegram::qr_iniciar(&tg).await?;
+                let step = match telegram::qr_iniciar(&tg).await {
+                    Ok(step) => { retry.sucesso(); avisou_reinicio = false; step }
+                    Err(telegram::QrErro::AuthRestart) => {
+                        let Some(espera) = retry.apos_restart() else {
+                            return Err(telegram::QrErro::AuthRestart.mensagem());
+                        };
+                        *self.qr.lock().unwrap_or_else(|err| err.into_inner()) = None;
+                        ultimo_url.clear();
+                        if !avisou_reinicio {
+                            self.log("Telegram restarted the QR login. Requesting a new QR code...");
+                            avisou_reinicio = true;
+                        }
+                        self.emit();
+                        let mut dormiu = 0u64;
+                        while dormiu < espera {
+                            let passo = (espera - dormiu).min(250);
+                            tokio::time::sleep(std::time::Duration::from_millis(passo)).await;
+                            dormiu += passo;
+                            if !self.qr_ativo.load(Ordering::SeqCst) { return Ok(()); }
+                        }
+                        continue;
+                    }
+                    Err(e) => return Err(e.mensagem()),
+                };
                 match step {
                     QrStep::Qr { url, expires } => {
                         if url != ultimo_url {
