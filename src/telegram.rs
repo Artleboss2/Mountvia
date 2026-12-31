@@ -332,6 +332,7 @@ pub fn traduz(msg: &str) -> String {
         ("USER_DEACTIVATED", "This Telegram account is no longer active."),
         ("SESSION_REVOKED", "This session was revoked. Sign in again."),
         ("AUTH_KEY_UNREGISTERED", "This session is no longer valid. Sign in again."),
+        ("AUTH_RESTART", "Telegram restarted the sign-in. Please try again."),
     ];
     for (k, v) in map { if msg.contains(k) { return v.to_string(); } }
     redigir_sensivel(msg)
@@ -395,6 +396,69 @@ pub fn eh_erro_sessao(msg: &str) -> bool {
     m.contains("AUTH_KEY_UNREGISTERED") || m.contains("SESSION_REVOKED") || m.contains("SESSION_EXPIRED") || m.contains("AUTH_KEY_INVALID") || m.contains("USER_DEACTIVATED")
 }
 
+/// Telegram can answer auth.exportLoginToken with a transient 500 AUTH_RESTART.
+/// The QR flow retries the export with backoff instead of ending the login.
+pub fn erro_auth_restart(msg: &str) -> bool {
+    msg.to_ascii_uppercase().contains("AUTH_RESTART")
+}
+
+/// Backoff in milliseconds before asking Telegram for a new QR token after AUTH_RESTART.
+pub fn espera_restart_qr_ms(tentativa: u32) -> u64 {
+    match tentativa {
+        0 | 1 => 500,
+        2 => 1_000,
+        3 => 2_000,
+        4 => 4_000,
+        _ => 5_000,
+    }
+}
+
+/// Bounded retry state for the QR login loop.
+#[derive(Debug, Default)]
+pub struct QrRetry { tentativas: u32 }
+
+impl QrRetry {
+    pub const MAX_TENTATIVAS: u32 = 6;
+
+    /// A token request succeeded, so the next AUTH_RESTART starts a fresh retry budget.
+    pub fn sucesso(&mut self) { self.tentativas = 0; }
+
+    /// Records one AUTH_RESTART and returns the backoff in ms, or None when the budget is spent.
+    pub fn apos_restart(&mut self) -> Option<u64> {
+        self.tentativas = self.tentativas.saturating_add(1);
+        if self.tentativas > Self::MAX_TENTATIVAS { None } else { Some(espera_restart_qr_ms(self.tentativas)) }
+    }
+}
+
+/// Typed QR-start errors so the login loop never has to recognise a translated message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum QrErro {
+    AuthRestart,
+    Mensagem(String),
+}
+
+impl QrErro {
+    pub fn mensagem(&self) -> String {
+        match self {
+            QrErro::AuthRestart => "Telegram restarted the sign-in. Please try again.".to_string(),
+            QrErro::Mensagem(m) => m.clone(),
+        }
+    }
+}
+
+impl From<String> for QrErro {
+    fn from(m: String) -> Self { QrErro::Mensagem(m) }
+}
+
+impl From<&str> for QrErro {
+    fn from(m: &str) -> Self { QrErro::Mensagem(m.to_string()) }
+}
+
+fn erro_qr_de_rpc(e: impl std::fmt::Display) -> QrErro {
+    let raw = e.to_string();
+    if erro_auth_restart(&raw) { QrErro::AuthRestart } else { QrErro::Mensagem(traduz(&raw)) }
+}
+
 // ---------- Login ----------
 pub enum SignInStep {
     Code(LoginToken),
@@ -453,6 +517,7 @@ pub async fn validar_chave_online(api_id: i32, api_hash: &str, tmp_session: std:
             let up = m.to_uppercase();
             if up.contains("API_ID") { Err("Telegram refused this app key (API_ID_INVALID). Check api_id and api_hash at my.telegram.org.".into()) }
             else if up.contains("FLOOD") { Err("Telegram asked to wait a bit. Try again in a few minutes.".into()) }
+            else if erro_auth_restart(&up) { Err("Telegram restarted the sign-in. Please try again.".into()) }
             else { Err(format!("Could not reach Telegram to check the key: {}", m)) }
         }
         Err(_) => Err("Could not reach Telegram to check the key: timeout".into()),
@@ -477,7 +542,7 @@ fn qr_url(token: &[u8]) -> String {
     format!("tg://login?token={}", base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(token))
 }
 
-pub async fn qr_iniciar(tg: &TgClient) -> Result<QrStep, String> {
+pub async fn qr_iniciar(tg: &TgClient) -> Result<QrStep, QrErro> {
     let req = tl::functions::auth::ExportLoginToken { api_id: tg.api_id, api_hash: tg.api_hash.clone(), except_ids: Vec::new() };
     let res = match tg.client.invoke(&req).await {
         Ok(r) => r,
@@ -487,12 +552,12 @@ pub async fn qr_iniciar(tg: &TgClient) -> Result<QrStep, String> {
             }
             return Err("Two-step verification password required.".into());
         }
-        Err(e) => return Err(traduz(&e.to_string())),
+        Err(e) => return Err(erro_qr_de_rpc(e)),
     };
     match res {
         tl::enums::auth::LoginToken::Token(t) => Ok(QrStep::Qr { url: qr_url(&t.token), expires: t.expires as i64 }),
         tl::enums::auth::LoginToken::MigrateTo(m) => {
-            let r = tg.client.invoke_in_dc(m.dc_id, &tl::functions::auth::ImportLoginToken { token: m.token.clone() }).await.map_err(|e| traduz(&e.to_string()))?;
+            let r = tg.client.invoke_in_dc(m.dc_id, &tl::functions::auth::ImportLoginToken { token: m.token.clone() }).await.map_err(erro_qr_de_rpc)?;
             match r {
                 tl::enums::auth::LoginToken::Success(_) => {
                     let _ = tg.session.set_home_dc_id(m.dc_id).await;
@@ -2098,7 +2163,7 @@ pub fn info_midia(m: &grammers_client::message::Message) -> Option<MidiaInfo> {
 
 #[cfg(test)]
 mod pool_link_tests {
-    use super::{apagar_sessao, invite_hash, token_do_bot, FileSession, SessFile, SESSION_MAGIC};
+    use super::{apagar_sessao, erro_auth_restart, espera_restart_qr_ms, invite_hash, token_do_bot, traduz, FileSession, QrErro, QrRetry, SessFile, SESSION_MAGIC};
     use grammers_session::types::{DcOption, UpdatesState};
     use grammers_session::Session;
     use std::path::{Path, PathBuf};
@@ -2153,6 +2218,46 @@ mod pool_link_tests {
         }
         sess.persist();
         sess
+    }
+
+    #[test]
+    fn auth_restart_is_detected_only_for_that_error() {
+        assert!(erro_auth_restart("request error: rpc error 500: AUTH_RESTART caused by auth.exportLoginToken"));
+        assert!(erro_auth_restart("rpc error 500: auth_restart"));
+        assert!(!erro_auth_restart("rpc error 400: API_ID_INVALID"));
+        assert!(!erro_auth_restart("rpc error 500: INTERNAL"));
+    }
+
+    #[test]
+    fn auth_restart_qr_backoff_is_bounded() {
+        assert_eq!(espera_restart_qr_ms(0), 500);
+        assert_eq!(espera_restart_qr_ms(1), 500);
+        assert_eq!(espera_restart_qr_ms(2), 1_000);
+        assert_eq!(espera_restart_qr_ms(3), 2_000);
+        assert_eq!(espera_restart_qr_ms(4), 4_000);
+        assert_eq!(espera_restart_qr_ms(5), 5_000);
+        assert_eq!(espera_restart_qr_ms(99), 5_000);
+    }
+
+    #[test]
+    fn qr_retry_stops_after_six_restarts_and_resets_after_success() {
+        let mut retry = QrRetry::default();
+        for espera in [500, 1_000, 2_000, 4_000, 5_000, 5_000] {
+            assert_eq!(retry.apos_restart(), Some(espera));
+        }
+        assert_eq!(retry.apos_restart(), None, "7th consecutive AUTH_RESTART must stop retrying");
+        assert_eq!(retry.apos_restart(), None);
+        retry.sucesso();
+        assert_eq!(retry.apos_restart(), Some(500), "a successful token resets the retry budget");
+    }
+
+    #[test]
+    fn auth_restart_has_a_friendly_fallback_message() {
+        let msg = traduz("request error: rpc error 500: AUTH_RESTART caused by auth.exportLoginToken");
+        assert_eq!(msg, "Telegram restarted the sign-in. Please try again.");
+        assert!(!msg.contains("AUTH_RESTART"));
+        assert_eq!(QrErro::AuthRestart.mensagem(), msg);
+        assert_eq!(QrErro::from("plain error").mensagem(), "plain error");
     }
 
     #[test]
